@@ -1,0 +1,12 @@
+{
+  "name": "aether-drift-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AETHER DRIFT // ZERO-G — Futuristic PC-only 3D WebGL PWA",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
