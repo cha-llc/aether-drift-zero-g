@@ -60,8 +60,12 @@ async function resolveSession(req) {
 
 module.exports = async function handler(req, res) {
   applySecurityHeaders(req, res);
-  if (req.method === 'OPTIONS') return res.status(204).end?.() || res.status(204).json({});
+  if (req.method === 'OPTIONS') {
+    res.status(204);
+    return res.end();
+  }
   if (!isOriginAllowed(req)) return sendError(res, 403, 'Origin not allowed');
+  if (!['GET', 'POST'].includes(req.method)) return sendError(res, 405, 'Method not allowed');
 
   let configured = false;
   try {
@@ -188,26 +192,17 @@ module.exports = async function handler(req, res) {
         if (!cleanProfile) return sendError(res, 400, 'Invalid profile payload');
 
         const expectedVersion = Number(body.expectedVersion);
-        if (Number.isInteger(expectedVersion) && expectedVersion >= 1) {
-          const { rows } = await dbQuery(
-            `UPDATE pilot_accounts
-             SET profile_payload = $2::jsonb, profile_version = profile_version + 1, updated_at = NOW()
-             WHERE callsign = $1 AND profile_version = $3
-             RETURNING profile_version, updated_at`,
-            [session.callsign, JSON.stringify(cleanProfile), expectedVersion]
-          );
-          if (!rows.length) return sendError(res, 409, 'Profile version conflict — refresh before saving');
-          return res.status(200).json({ ok: true, mode: 'neon', version: rows[0].profile_version, updatedAt: rows[0].updated_at });
+        if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
+          return sendError(res, 400, 'Expected profile version required');
         }
-
         const { rows } = await dbQuery(
           `UPDATE pilot_accounts
            SET profile_payload = $2::jsonb, profile_version = profile_version + 1, updated_at = NOW()
-           WHERE callsign = $1
+           WHERE callsign = $1 AND profile_version = $3
            RETURNING profile_version, updated_at`,
-          [session.callsign, JSON.stringify(cleanProfile)]
+          [session.callsign, JSON.stringify(cleanProfile), expectedVersion]
         );
-        if (!rows.length) return sendError(res, 404, 'Account not found');
+        if (!rows.length) return sendError(res, 409, 'Profile version conflict — refresh before saving');
         return res.status(200).json({ ok: true, mode: 'neon', version: rows[0].profile_version, updatedAt: rows[0].updated_at });
       }
 

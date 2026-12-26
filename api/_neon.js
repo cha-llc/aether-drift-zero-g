@@ -4,7 +4,6 @@
  * Never shares credentials or schema with EmpireOS, CHA Insurance Agency LLC, or Supabase.
  */
 const crypto = require('node:crypto');
-const { neon } = require('@neondatabase/serverless');
 
 const MAX_BODY_BYTES = 32768; // 32 KB ceiling per API request
 const ALLOWED_SHIPS = new Set(['VX-09 KESTREL', 'MK-IV BASTION', 'S-77 PHANTOM', 'X-00 ECLIPSE']);
@@ -27,6 +26,11 @@ function getDatabaseUrl() {
   if (!/^postgres(ql)?:\/\//i.test(url)) {
     throw new Error('Invalid DATABASE_URL protocol');
   }
+  let parsed;
+  try { parsed = new URL(url); } catch { throw new Error('Invalid DATABASE_URL'); }
+  if (!parsed.hostname.toLowerCase().endsWith('.neon.tech')) {
+    throw new Error('Dedicated Neon hostname required');
+  }
   return url;
 }
 
@@ -46,6 +50,7 @@ async function dbQuery(query, params = []) {
   }
   const url = getDatabaseUrl();
   if (!url) return { configured: false, rows: [] };
+  const { neon } = require('@neondatabase/serverless');
   const sql = neon(url);
   const rows = await sql.query(query, params);
   return { configured: true, rows: Array.isArray(rows) ? rows : (rows?.rows || []) };
@@ -116,6 +121,15 @@ async function ensureSchema() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
+      // Keep automatic bootstrap equivalent to the checked-in migration.
+      for (const index of [
+        'CREATE INDEX IF NOT EXISTS idx_pilot_sessions_callsign ON pilot_sessions(callsign)',
+        'CREATE INDEX IF NOT EXISTS idx_pilot_sessions_expires ON pilot_sessions(expires_at)',
+        'CREATE INDEX IF NOT EXISTS idx_leaderboard_score ON leaderboard(score DESC, created_at ASC)',
+        'CREATE INDEX IF NOT EXISTS idx_coop_rooms_status_updated ON coop_rooms(status, updated_at DESC)',
+        'CREATE INDEX IF NOT EXISTS idx_coop_rooms_expires ON coop_rooms(expires_at)',
+        'CREATE INDEX IF NOT EXISTS idx_coop_events_room_seq ON coop_events(room_code, seq)'
+      ]) await dbQuery(index);
       return true;
     })().catch((err) => {
       schemaReadyPromise = null;
@@ -178,11 +192,14 @@ function isOriginAllowed(req) {
   if (!origin) return true; // Same-origin GET or curl/CLI
   try {
     const host = new URL(origin).hostname.toLowerCase();
-    if (host === 'aetherdriftzero.vercel.app' || host === 'localhost' || host === '127.0.0.1') return true;
-    if (/^aether-drift.*\.vercel\.app$/.test(host)) return true;
+    const parsed = new URL(origin);
+    if ((host === 'localhost' || host === '127.0.0.1') && ['http:', 'https:'].includes(parsed.protocol)) return true;
+    if (parsed.protocol !== 'https:') return false;
+    if (host === 'aetherdriftzero.vercel.app' && !parsed.port) return true;
+    if (!parsed.port && /^aether-drift-zero(?:-g)?(?:-[a-z0-9-]+)?-cj-harper-adisas-projects\.vercel\.app$/.test(host)) return true;
     const extra = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
     return extra.some((allowed) => {
-      try { return new URL(allowed).hostname.toLowerCase() === host; } catch { return false; }
+      try { return new URL(allowed).origin === parsed.origin; } catch { return false; }
     });
   } catch {
     return false;
@@ -207,20 +224,22 @@ function checkRateLimit(bucketKey, limit, windowMs = 60000) {
   const now = Date.now();
   let entry = rateBuckets.get(bucketKey);
   if (!entry || now >= entry.resetAt) {
+    if (rateBuckets.size >= 4000) {
+      for (const [k, v] of rateBuckets.entries()) {
+        if (now >= v.resetAt) rateBuckets.delete(k);
+      }
+      if (rateBuckets.size >= 4000 && !rateBuckets.has(bucketKey)) return false;
+    }
     entry = { count: 0, resetAt: now + windowMs };
     rateBuckets.set(bucketKey, entry);
   }
   entry.count += 1;
-  if (rateBuckets.size > 4000) {
-    for (const [k, v] of rateBuckets.entries()) {
-      if (now >= v.resetAt) rateBuckets.delete(k);
-    }
-  }
   return entry.count <= limit;
 }
 
 function parseJsonBody(req) {
   if (req.body === undefined || req.body === null) return { ok: true, value: {} };
+  if (Array.isArray(req.body)) return { ok: false, status: 400, error: 'Invalid JSON object' };
   if (typeof req.body === 'object') {
     const size = Buffer.byteLength(JSON.stringify(req.body), 'utf8');
     if (size > MAX_BODY_BYTES) return { ok: false, status: 413, error: 'Payload too large (max 32 KB)' };
@@ -232,7 +251,7 @@ function parseJsonBody(req) {
     }
     try {
       const parsed = JSON.parse(req.body || '{}');
-      return parsed && typeof parsed === 'object' ? { ok: true, value: parsed } : { ok: false, status: 400, error: 'Invalid JSON object' };
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ok: true, value: parsed } : { ok: false, status: 400, error: 'Invalid JSON object' };
     } catch {
       return { ok: false, status: 400, error: 'Malformed JSON body' };
     }

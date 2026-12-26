@@ -623,3 +623,55 @@ test('coop API enforces room tokens, prevents hijack/collision, relays SDP, trac
 
   neonHelper.setQueryExecutorForTests(null);
 });
+
+test('database isolation rejects other Postgres hosts and malformed Neon URLs', () => {
+  const prev = process.env.DATABASE_URL;
+  try {
+    for (const invalid of ['postgresql://u:p@db.example.com/db','postgresql://u:p@neon.tech.example.com/db','postgresql://']) {
+      process.env.DATABASE_URL = invalid;
+      assert.throws(() => neonHelper.getDatabaseUrl());
+    }
+  } finally { if (prev === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = prev; }
+});
+
+test('CORS only trusts the production alias, account previews and exact configured origins', () => {
+  for (const origin of ['https://aetherdriftzero.vercel.app','https://aether-drift-zero-m2vdpequr-cj-harper-adisas-projects.vercel.app','http://localhost:8080']) assert.equal(neonHelper.isOriginAllowed(makeReq({headers:{origin}})),true);
+  for (const origin of ['https://aether-drift-imposter.vercel.app','http://aetherdriftzero.vercel.app','https://aetherdriftzero.vercel.app:8443']) assert.equal(neonHelper.isOriginAllowed(makeReq({headers:{origin}})),false);
+});
+
+test('rejects array JSON bodies and unsupported methods even while cloud is offline', async () => {
+  for (const body of [[], '[1,2]']) assert.equal(neonHelper.parseJsonBody(makeReq({body})).status,400);
+  neonHelper.setQueryExecutorForTests(null);
+  for (const handler of [profileHandler, leaderboardHandler, coopHandler]) {
+    const res = makeRes();
+    await handler(makeReq({method:'PUT'}), res);
+    assert.equal(res.statusCode,405);
+  }
+});
+
+test('preflight finalizes exactly once even when end returns undefined', async () => {
+  for (const handler of [healthHandler, profileHandler, leaderboardHandler, coopHandler]) {
+    const res = makeRes();
+    let ended = 0;
+    res.end = () => { ended++; };
+    res.json = () => { throw new Error('Double response'); };
+    await handler(makeReq({method:'OPTIONS'}),res);
+    assert.equal(res.statusCode,204);
+    assert.equal(ended,1);
+  }
+});
+
+test('profile save without expectedVersion cannot silently overwrite progress', async () => {
+  const db = createMemoryDb();
+  neonHelper.resetRateLimitsForTests();
+  neonHelper.setQueryExecutorForTests(db.query);
+  try {
+    const reg = makeRes();
+    await profileHandler(makeReq({method:'POST',body:{action:'register',callsign:'VERSION',pin:'4321',profile:{credits:10}}}),reg);
+    assert.equal(reg.statusCode,201);
+    const res = makeRes();
+    await profileHandler(makeReq({method:'POST',headers:{authorization:'Bearer '+reg.body.token},body:{action:'save',profile:{credits:0}}}),res);
+    assert.equal(res.statusCode,400);
+    assert.equal(db.accounts.get('VERSION').profile_payload.credits,10);
+  } finally { neonHelper.setQueryExecutorForTests(null); }
+});
