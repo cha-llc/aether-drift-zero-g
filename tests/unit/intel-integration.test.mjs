@@ -16,11 +16,15 @@ test('standard ranked submission and opt-in enhanced suppression guards are pres
  assert.match(js,/this\.intel\.shot\(wpn\.id\)/);assert.match(js,/this\.intel\.hit\(b\.wpnId/);
 });
 test('service worker offline asset miss does not return HTML and activation preserves unrelated caches',async()=>{
- const handlers={},deleted=[];const ctx={self:{location:{origin:'https://example.test'},addEventListener:(n,fn)=>handlers[n]=fn,clients:{claim:async()=>{}}},URL,Response,fetch:async()=>{throw Error('offline')},caches:{keys:async()=>['aether-drift-v19','other-cache','aether-drift-intel-v1'],delete:async k=>{deleted.push(k)},match:async req=>req==='./index.html'?new Response('html'):undefined}};
+ const handlers={},deleted=[];
+ const ctx={self:{registration:{scope:'https://example.test/'},location:{origin:'https://example.test'},addEventListener:(n,fn)=>handlers[n]=fn,clients:{claim:async()=>{}}},URL,Response,Headers,fetch:async()=>{throw Error('offline')},caches:{keys:async()=>['aether-drift-v19','other-cache','aether-drift-device-v2','aether-drift-intel-v1'],delete:async k=>{deleted.push(k)},open:async()=>({match:async req=>req==='https://example.test/index.html'?new Response('html'):undefined})}};
  vm.runInNewContext(read('sw.js'),ctx);let p;
- handlers.activate({waitUntil:x=>p=x});await p;assert.deepEqual(deleted,['aether-drift-v19']);
- handlers.fetch({request:{method:'GET',url:'https://example.test/sound.mp3',mode:'cors'},respondWith:x=>p=x});assert.equal((await p).type,'error');
- handlers.fetch({request:{method:'GET',url:'https://example.test/game',mode:'navigate'},respondWith:x=>p=x});assert.equal(await(await p).text(),'html');
+ handlers.activate({waitUntil:x=>p=x});await p;assert.deepEqual(deleted,['aether-drift-v19','aether-drift-intel-v1']);
+ const request=(path,mode='cors')=>{let response;handlers.fetch({request:{method:'GET',url:'https://example.test'+path,mode,headers:new Headers()},respondWith:x=>response=x});return response};
+ assert.equal(request('/sound.mp3'),undefined); // Unknown assets pass through, never HTML.
+ assert.equal(request('/game','navigate'),undefined); // Unknown routes pass through too.
+ await assert.rejects(request('/audio/kalidescope-p1.mp3'),/offline/);
+ assert.equal(await(await request('/index.html','navigate')).text(),'html');
 });
 test('public command center references local and real files; no POST or automatic report delivery',()=>{
  const html=read('command/index.html');for(const [,ref] of html.matchAll(/(?:href|src|poster)="([^"]+)"/g)){if(ref.startsWith('#')||ref.startsWith('http'))continue;assert.ok(fs.existsSync(path.resolve('command',ref)),ref);}
