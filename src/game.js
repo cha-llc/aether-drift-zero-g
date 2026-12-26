@@ -231,9 +231,13 @@ class AetherDriftGame {
     this.player = this._createPlayer();
     this.enemies = []; this.bullets = []; this.enemyBullets = [];
     this.missiles = []; this.gates = []; this.hazards = [];
-    this.pickups = []; this.shards = []; this.shockwaves = [];
+    this.pickups = []; this.shards = []; this.shockwaves = []; this.popups = [];
     this.ribs = Array.from({ length: 14 }, (_, i) => ({ z: -i * 28, rot: i * 0.18 }));
     this.wingmanTimer = 0;
+    this.tutorialStep = -1;
+    this.tutorialTimer = 0;
+    this.sectorElapsed = 0;
+    this._confirmCb = null;
 
     this.score = 0; this.runCredits = 0; this.runXp = 0; this.kills = 0;
     this.runRings = 0; this.runAsteroids = 0; this.runEmps = 0; this.runChallengesDone = 0;
@@ -433,17 +437,20 @@ class AetherDriftGame {
         const ship = card.dataset.ship;
         if (ship === 'eclipse' && !(this.profile.eclipseUnlocked || this.profile.medals.length >= 6)) {
           if (this.profile.credits >= 2500) {
-            this.profile.credits -= 2500;
-            this.profile.eclipseUnlocked = true;
-            this._saveProfile();
-            this._syncRankHeader();
-            this._syncEclipseCard();
-            this.audio.playReward();
-            this._showToast('X-00 ECLIPSE UNLOCKED', 'APEX PROTOTYPE EQUIPPED');
+            this._confirmPurchase('UNLOCK X-00 ECLIPSE?', 'Spend 2,500 CR to permanently unlock the Secret Apex Prototype?', () => {
+              this.profile.credits -= 2500;
+              this.profile.eclipseUnlocked = true;
+              this._saveProfile();
+              this._syncRankHeader();
+              this._syncEclipseCard();
+              this.audio.playReward();
+              this._showToast('X-00 ECLIPSE UNLOCKED', 'APEX PROTOTYPE EQUIPPED');
+              card.click();
+            });
           } else {
             this.audio.playShieldHit();
-            return;
           }
+          return;
         }
         document.querySelectorAll('.ship-card').forEach((c) => { c.classList.remove('active'); c.setAttribute('aria-checked', 'false'); });
         card.classList.add('active'); card.setAttribute('aria-checked', 'true');
@@ -557,11 +564,12 @@ class AetherDriftGame {
       else document.exitFullscreen?.().catch(() => {});
     });
 
-    // Touch controls
+    // Touch controls with visual thumbstick knob
     if (this.isTouchDevice) this.els.touchControls.classList.remove('hidden');
     const pad = document.getElementById('touch-pad');
+    const knob = document.getElementById('touch-knob');
     pad.addEventListener('touchstart', (e) => {
-      e.preventDefault(); this.audio.unlock();
+      e.preventDefault(); this.audio.unlock(); this.tracks.unlock(); this._hideAudioPill();
       const t = e.changedTouches[0];
       this.touchState.active = true; this.touchState.startX = t.clientX; this.touchState.startY = t.clientY;
     }, { passive: false });
@@ -571,15 +579,21 @@ class AetherDriftGame {
       const sens = this.profile.settings.sens || 1.0;
       this.touchState.dx = Math.max(-1, Math.min(1, ((t.clientX - this.touchState.startX) / 48) * sens));
       this.touchState.dy = Math.max(-1, Math.min(1, (-(t.clientY - this.touchState.startY) / 48) * sens));
+      if (knob) {
+        knob.style.transform = `translate(calc(-50% + ${this.touchState.dx * 34}px), calc(-50% + ${-this.touchState.dy * 34}px))`;
+      }
       this.mouse.x = window.innerWidth * 0.5 + this.touchState.dx * window.innerWidth * 0.3;
       this.mouse.y = window.innerHeight * 0.5 - this.touchState.dy * window.innerHeight * 0.3;
     }, { passive: false });
-    const endPad = () => { this.touchState.active = false; this.touchState.dx = 0; this.touchState.dy = 0; };
+    const endPad = () => {
+      this.touchState.active = false; this.touchState.dx = 0; this.touchState.dy = 0;
+      if (knob) knob.style.transform = 'translate(-50%, -50%)';
+    };
     pad.addEventListener('touchend', endPad); pad.addEventListener('touchcancel', endPad);
 
     const bindHold = (id, key) => {
       const el = document.getElementById(id);
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); this.audio.unlock(); this.touchState[key] = true; }, { passive: false });
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); this.audio.unlock(); this.tracks.unlock(); this._hideAudioPill(); this.touchState[key] = true; }, { passive: false });
       el.addEventListener('touchend', () => { this.touchState[key] = false; });
       el.addEventListener('touchcancel', () => { this.touchState[key] = false; });
     };
@@ -590,6 +604,45 @@ class AetherDriftGame {
     document.getElementById('touch-roll').addEventListener('touchstart', (e) => { e.preventDefault(); this._triggerBarrelRoll(); }, { passive: false });
     document.getElementById('touch-hyper').addEventListener('touchstart', (e) => { e.preventDefault(); this._fireHyperBeam(); }, { passive: false });
     document.getElementById('touch-weapon').addEventListener('touchstart', (e) => { e.preventDefault(); this._cycleWeapon(); }, { passive: false });
+
+    // v12 UX Controls
+    this.els.audioPill = document.getElementById('audio-pill');
+    this.els.hyperBadge = document.getElementById('hyper-badge');
+    this.els.tutorialBar = document.getElementById('tutorial-bar');
+    this.els.tutorialText = document.getElementById('tutorial-text');
+    this.els.sectorBest = document.getElementById('sector-best');
+    this.els.btnQuickLaunch = document.getElementById('btn-quick-launch');
+    this.els.confirmScreen = document.getElementById('confirm-screen');
+    this.els.confirmTitle = document.getElementById('confirm-title');
+    this.els.confirmDesc = document.getElementById('confirm-desc');
+
+    this.els.audioPill.addEventListener('click', () => {
+      this.audio.unlock(); this.tracks.unlock();
+      this._hideAudioPill();
+      this.audio.playLockOn();
+    });
+    this.els.hyperBadge.addEventListener('click', () => this._fireHyperBeam());
+    document.getElementById('btn-tutorial-skip').addEventListener('click', () => this._finishTutorial());
+    this.els.btnQuickLaunch.addEventListener('click', () => this._quickLaunch());
+    document.getElementById('btn-confirm-yes').addEventListener('click', () => {
+      this.els.confirmScreen.classList.add('hidden');
+      const cb = this._confirmCb; this._confirmCb = null;
+      if (cb) cb();
+    });
+    document.getElementById('btn-confirm-no').addEventListener('click', () => {
+      this.els.confirmScreen.classList.add('hidden');
+      this._confirmCb = null;
+    });
+
+    // Auto-pause when switching apps, backgrounding tab, or getting a phone call
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.state === 'playing') {
+        this.togglePause(true);
+      }
+    });
+
+    this._syncQuickLaunch();
+    this._syncSectorBest();
   }
 
   _renderModules() {
@@ -616,13 +669,20 @@ class AetherDriftGame {
         const key = btn.dataset.buy;
         const def = MODULES.find((x) => x.key === key);
         if (!def || this.profile.credits < def.cost) return;
-        this.audio.unlock();
-        this.profile.credits -= def.cost;
-        this.profile.modules[key] = { owned: true, active: true };
-        this._saveProfile();
-        this.audio.playUpgrade();
-        this._renderModules();
-        this._showToast(def.name, 'MODULE EQUIPPED');
+        const doBuy = () => {
+          this.audio.unlock(); this.tracks.unlock();
+          this.profile.credits -= def.cost;
+          this.profile.modules[key] = { owned: true, active: true };
+          this._saveProfile();
+          this.audio.playUpgrade();
+          this._renderModules();
+          this._showToast(def.name, 'MODULE EQUIPPED');
+        };
+        if (def.cost >= 750) {
+          this._confirmPurchase(`BUY ${def.name}?`, `Spend ${def.cost} CR to unlock and equip this tactical tool?`, doBuy);
+        } else {
+          doBuy();
+        }
       });
     });
 
@@ -776,6 +836,7 @@ class AetherDriftGame {
     window.addEventListener('keydown', (e) => {
       this.audio.unlock();
       this.tracks.unlock();
+      this._hideAudioPill();
       this.keys[e.code] = true;
       if (e.code === 'F1') {
         e.preventDefault();
@@ -810,6 +871,7 @@ class AetherDriftGame {
     window.addEventListener('mousedown', (e) => {
       this.audio.unlock();
       this.tracks.unlock();
+      this._hideAudioPill();
       if (this.state !== 'playing' || e.target.closest('button')) return;
       if (e.button === 0) this.mouse.down = true;
       if (e.button === 2) this._fireMissiles();
@@ -882,6 +944,99 @@ class AetherDriftGame {
       this.els.sectorSelect.value = String(this.startSector);
       this.els.sectorSelect.disabled = this.gameMode === 'daily' || this.gameMode === 'bossrush';
     }
+    this._syncSectorBest();
+  }
+
+  _hideAudioPill() {
+    if (this.els.audioPill) this.els.audioPill.classList.add('hidden');
+  }
+
+  _confirmPurchase(title, desc, cb) {
+    this._confirmCb = cb;
+    this.els.confirmTitle.textContent = title;
+    this.els.confirmDesc.textContent = desc;
+    this.els.confirmScreen.classList.remove('hidden');
+  }
+
+  _spawnPopup(wx, wy, wz, text, color = '#ff8c1a') {
+    const pr = this.engine.projectToScreen([wx, wy, wz]);
+    const x = pr.visible ? pr.x : window.innerWidth * 0.5;
+    const y = pr.visible ? pr.y : window.innerHeight * 0.45;
+    this.popups.push({ x, y, text, color, life: 1.0 });
+  }
+
+  _syncQuickLaunch() {
+    if (!this.els.btnQuickLaunch) return;
+    const lr = this.profile.lastRun;
+    if (!lr) { this.els.btnQuickLaunch.classList.add('hidden'); return; }
+    const secNum = String((lr.sector || 0) + 1).padStart(2, '0');
+    this.els.btnQuickLaunch.classList.remove('hidden');
+    this.els.btnQuickLaunch.textContent = `QUICK LAUNCH (S${secNum})`;
+  }
+
+  _quickLaunch() {
+    const lr = this.profile.lastRun;
+    if (!lr) { this.startGame(); return; }
+    if (lr.ship && SHIP_SPECS[lr.ship]) this.selectedShip = lr.ship;
+    if (lr.livery) this.profile.livery = lr.livery;
+    if (lr.mode) this.gameMode = lr.mode;
+    if (lr.diff) this.difficulty = lr.diff;
+    this.startSector = lr.sector || 0;
+    this.activeWeapon = SHIP_SPECS[this.selectedShip].defaultWpn;
+    this._syncModeInfo();
+    this.startGame();
+  }
+
+  _syncSectorBest() {
+    if (!this.els.sectorBest) return;
+    const stats = this.profile.sectorStats || {};
+    const st = stats[this.startSector];
+    if (!st) {
+      this.els.sectorBest.textContent = '☆☆☆ · —';
+      return;
+    }
+    const stars = '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars);
+    this.els.sectorBest.textContent = `${stars} · ${Math.round(st.bestTime)}s`;
+  }
+
+  _startTutorial() {
+    if (this.profile.tutorialDone || this.sectorIndex !== 0 || this.gameMode === 'bossrush') {
+      this.tutorialStep = -1;
+      if (this.els.tutorialBar) this.els.tutorialBar.classList.add('hidden');
+      return;
+    }
+    this.tutorialStep = 0;
+    this.tutorialTimer = 0;
+    this._updateTutorialUI();
+  }
+
+  _updateTutorialUI() {
+    const msgs = [
+      'STEP 1/4: MOVE — Use WASD / Arrows or drag left pad',
+      'STEP 2/4: SHOOT — Hold LMB / Space or tap FIRE',
+      'STEP 3/4: EMP BLAST — Press X / G or tap EMP',
+      'STEP 4/4: WARP RING — Fly into the glowing cyan ring!'
+    ];
+    if (this.tutorialStep < 0 || this.tutorialStep >= msgs.length) {
+      this._finishTutorial();
+      return;
+    }
+    this.els.tutorialText.textContent = msgs[this.tutorialStep];
+    this.els.tutorialBar.classList.remove('hidden');
+  }
+
+  _advanceTutorial(stepIndex) {
+    if (this.tutorialStep !== stepIndex) return;
+    this.tutorialStep += 1;
+    this.tutorialTimer = 0;
+    this._updateTutorialUI();
+  }
+
+  _finishTutorial() {
+    this.tutorialStep = -1;
+    this.profile.tutorialDone = true;
+    this._saveProfile();
+    if (this.els.tutorialBar) this.els.tutorialBar.classList.add('hidden');
   }
 
   _openIntro() {
@@ -969,6 +1124,7 @@ class AetherDriftGame {
       this.runCredits += 400;
     }
     if (this.gameMode === 'bossrush' && !this.bossActive) this._spawnBoss();
+    this._startTutorial();
   }
 
   toggleMute() { this.audio.unlock(); this.tracks.unlock(); this.audio.setMuted(!this.audio.muted); this._syncOptionLabels(); }
@@ -997,6 +1153,15 @@ class AetherDriftGame {
     this.els.weapon.textContent = WEAPONS[this.activeWeapon].label;
 
     const initialSector = (this.gameMode === 'daily' || this.gameMode === 'bossrush') ? 0 : this.startSector;
+    this.profile.lastRun = {
+      ship: this.selectedShip,
+      livery: this.profile.livery,
+      mode: this.gameMode,
+      diff: this.difficulty,
+      sector: initialSector
+    };
+    this._saveProfile();
+    this.sectorElapsed = 0;
     this._enterSector(initialSector, false, true);
   }
 
@@ -1037,6 +1202,8 @@ class AetherDriftGame {
     this.els.debrief.classList.add('hidden'); this.els.missionScreen.classList.add('hidden');
     this.els.hangar.classList.remove('hidden'); this.audio.updateEngine(false, 0);
     this.tracks.playScene('landing');
+    this._syncQuickLaunch();
+    this._syncSectorBest();
     this._renderModules(); this._renderUpgrades(); this._renderLiveries(); this._renderMedals(); this._renderLeaderboard(); this._syncEclipseCard();
   }
 
@@ -1368,6 +1535,23 @@ class AetherDriftGame {
 
     this.score += forwardSpeed * dt * 0.4 * this.combo;
     this.sectorProgress += dt;
+    this.sectorElapsed += dt;
+
+    // Interactive 10-second Sector 01 tutorial progression
+    if (this.tutorialStep >= 0) {
+      this.tutorialTimer += dt;
+      if (this.tutorialStep === 0 && (Math.abs(ix) > 0.2 || Math.abs(iy) > 0.2 || this.tutorialTimer > 3.5)) this._advanceTutorial(0);
+      else if (this.tutorialStep === 1 && (this.mouse.down || this.keys['Space'] || this.touchState.firing || this.tutorialTimer > 3.5)) this._advanceTutorial(1);
+      else if (this.tutorialStep === 2 && (this.sectorEmps > 0 || this.tutorialTimer > 4.0)) this._advanceTutorial(2);
+      else if (this.tutorialStep === 3 && (this.sectorRings > 0 || this.tutorialTimer > 5.0)) this._advanceTutorial(3);
+    }
+
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const pp = this.popups[i];
+      pp.y -= 36 * dt;
+      pp.life -= dt * 1.15;
+      if (pp.life <= 0) this.popups.splice(i, 1);
+    }
     const curSec = SECTORS[this.sectorIndex % SECTORS.length];
     const bossDelay = this.gameMode === 'daily' && this.dailyMod.bossFast ? curSec.duration * 0.55 : curSec.duration;
     if (!this.bossActive && this.sectorProgress >= bossDelay) this._spawnBoss();
@@ -1395,6 +1579,7 @@ class AetherDriftGame {
         else if (pk.kind === 'rapid') this.rapidTime = 6.0;
         else this.runCredits += 85;
         this.audio.playPickup();
+        this._spawnPopup(pk.x, pk.y, pk.z, pk.kind === 'salvage' ? '+85 CR' : pk.kind.toUpperCase() + '!', '#34d399');
         this._showToast(`PICKUP: ${pk.kind.toUpperCase()}`, pk.kind === 'salvage' ? '+85 CR' : 'SYSTEM BOOSTED');
         this.pickups.splice(i, 1); continue;
       }
@@ -1408,6 +1593,7 @@ class AetherDriftGame {
         this.combo = Math.min(12.0, this.combo + 0.5); this.maxCombo = Math.max(this.maxCombo, this.combo);
         this.comboTimer = 8.0; this.score += 500 * this.combo; this.runCredits += 35;
         this.runRings += 1; this.sectorRings += 1;
+        this._spawnPopup(g.x, g.y, g.z, '+500  +35CR', '#22d3ee');
         this.audio.playRingPass(this.combo); this._updateChallengeChip();
         if (this.runRings >= 3) this._awardMedal('ring_master');
         if (this.combo >= 4.0) this._awardMedal('combo_king');
@@ -1450,6 +1636,7 @@ class AetherDriftGame {
           h.hp -= b.dmg; this.hitFlash = 1.0; if (!b.pierce) remove = true;
           if (h.hp <= 0) {
             this.runCredits += 25; this.score += 180 * this.combo; this.runAsteroids += 1; this.sectorAsteroids += 1;
+            this._spawnPopup(h.x, h.y, h.z, '+25 CR', '#ffae2b');
             this._spawnExplosion(h.x, h.y, h.z, [0.75, 0.7, 0.6], 10, 0.85); this._spawnPickup(h.x, h.y, h.z);
             this.audio.playExplosion(0.6); this.hazards.splice(k, 1); this._updateChallengeChip();
           }
@@ -1514,7 +1701,11 @@ class AetherDriftGame {
     for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
       const eb = this.enemyBullets[i]; eb.x += eb.vx * dt; eb.y += eb.vy * dt; eb.z += eb.vz * dt; eb.life -= dt;
       if (Math.hypot(eb.x - p.x, eb.y - p.y, eb.z - p.z) < 2.2) {
-        if (p.invuln > 0) { this.score += 150 * this.combo; this.runCredits += 15; this._spawnExplosion(eb.x, eb.y, eb.z, [0.22, 0.92, 1], 6, 0.5); }
+        if (p.invuln > 0) {
+          this.score += 150 * this.combo; this.runCredits += 15;
+          this._spawnPopup(eb.x, eb.y, eb.z, 'DEFLECT!', '#22d3ee');
+          this._spawnExplosion(eb.x, eb.y, eb.z, [0.22, 0.92, 1], 6, 0.5);
+        }
         else this._damagePlayer(14);
         this.enemyBullets.splice(i, 1); continue;
       }
@@ -1543,18 +1734,43 @@ class AetherDriftGame {
 
     if (e.isBoss) {
       this._awardMedal('boss_slayer'); this.hitStop = 0.08; this._haptic([80, 40, 120]);
-      this.score += 4500 * this.combo; this.runCredits += 320 + this.sectorIndex * 80; this.runXp += 260;
+      const bossCr = 320 + this.sectorIndex * 80;
+      this.score += 4500 * this.combo; this.runCredits += bossCr; this.runXp += 260;
+      this._spawnPopup(e.x, e.y, e.z, `+${bossCr} CR · BOSS CLEAR`, '#34d399');
       this._spawnExplosion(e.x, e.y, e.z, [1.0, 0.55, 0.14], 45, 2.3); this.audio.playExplosion(1.8);
       this.screenShake = 1.0; this.bossActive = false; this.bossEntity = null;
       this.els.bossBanner.classList.add('hidden');
       this.player.hull = Math.min(this.player.maxHull, this.player.hull + 45);
       this.player.shield = this.player.maxShield;
+
+      // Record best time & mastery stars (1-3) for this sector
+      const elapsed = Math.max(1, this.sectorElapsed || 45);
+      const hullFrac = this.player.hull / this.player.maxHull;
+      const stars = (hullFrac >= 0.7 && this.challengeDone) ? 3 : (hullFrac >= 0.45 || this.challengeDone) ? 2 : 1;
+      if (!this.profile.sectorStats) this.profile.sectorStats = {};
+      const prev = this.profile.sectorStats[this.sectorIndex];
+      this.profile.sectorStats[this.sectorIndex] = {
+        stars: prev ? Math.max(prev.stars, stars) : stars,
+        bestTime: prev ? Math.min(prev.bestTime, elapsed) : elapsed
+      };
+      this.profile.lastRun = {
+        ship: this.selectedShip,
+        livery: this.profile.livery,
+        mode: this.gameMode,
+        diff: this.difficulty,
+        sector: Math.min(SECTORS.length - 1, this.sectorIndex + 1)
+      };
+      this._saveProfile();
+      this.sectorElapsed = 0;
+
       if (this.sectorIndex >= SECTORS.length - 1 && this.gameMode !== 'endless') { this._awardMedal('hero_helios'); this._endGame(true); return; }
       this._enterSector(this.sectorIndex + 1, true, this.gameMode !== 'bossrush');
       if (this.gameMode === 'bossrush') this._spawnBoss();
     } else {
-      this.score += (e.type === 'turret' ? 420 : 250) * this.combo;
-      this.runCredits += e.type === 'turret' ? 40 : 20;
+      const pts = Math.round((e.type === 'turret' ? 420 : 250) * this.combo);
+      const cr = e.type === 'turret' ? 40 : 20;
+      this.score += pts; this.runCredits += cr;
+      this._spawnPopup(e.x, e.y, e.z, `+${pts}  +${cr}CR`, '#ff8c1a');
       this._spawnExplosion(e.x, e.y, e.z, [1.0, 0.42, 0.16], 16, 1.0);
       this._spawnPickup(e.x, e.y, e.z);
       this.audio.playExplosion(1.0); this._haptic(20); this._updateChallengeChip();
@@ -1588,6 +1804,7 @@ class AetherDriftGame {
     const bPct = Math.round(p.boost);
     this.els.boostVal.textContent = `${bPct}%`; this.els.boostFill.style.width = `${bPct}%`;
     this.els.hyper.textContent = p.hyper >= 100 ? 'READY!' : `${Math.floor(p.hyper)}%`;
+    if (this.els.hyperBadge) this.els.hyperBadge.classList.toggle('hidden', p.hyper < 100);
     this.els.emp.textContent = p.empCd > 0 ? `${p.empCd.toFixed(1)}S` : 'READY';
     this.els.missiles.textContent = p.missileCd > 0 ? `${p.missileCd.toFixed(1)}S` : 'READY';
     this.els.roll.textContent = p.rollCd > 0 ? `${p.rollCd.toFixed(1)}S` : 'READY';
@@ -1727,6 +1944,36 @@ class AetherDriftGame {
     ctx.moveTo(mx, my - 22); ctx.lineTo(mx, my - 10); ctx.moveTo(mx, my + 10); ctx.lineTo(mx, my + 22);
     ctx.stroke();
     ctx.fillStyle = '#eef2f6'; ctx.beginPath(); ctx.arc(mx, my, 2, 0, Math.PI * 2); ctx.fill();
+
+    // Subtle floating arrow pointing toward the next unpassed Warp Ring
+    const nextGate = this.gates.find((g) => !g.passed && g.z < -8);
+    if (nextGate) {
+      const gp = this.engine.projectToScreen([nextGate.x, nextGate.y, nextGate.z]);
+      const gx = Math.max(46, Math.min(w - 46, gp.visible ? gp.x : w * 0.5 + nextGate.x * 8));
+      const gy = Math.max(82, Math.min(h - 90, gp.visible ? gp.y : h * 0.5 - nextGate.y * 8));
+      const pulse = 0.55 + 0.35 * Math.sin(this.time * 6);
+      ctx.strokeStyle = `rgba(34, 211, 238, ${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(gx - 8, gy - 14); ctx.lineTo(gx, gy - 4); ctx.lineTo(gx + 8, gy - 14);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(34, 211, 238, ${pulse})`;
+      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('RING', gx, gy - 18);
+      ctx.textAlign = 'start';
+    }
+
+    // Floating score / credit / deflect pop-up numbers
+    ctx.font = '800 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center';
+    for (const pp of this.popups) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, pp.life));
+      ctx.fillStyle = pp.color;
+      ctx.fillText(pp.text, pp.x, pp.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'start';
   }
 
   _drawBrackets(ctx, x, y, s) {

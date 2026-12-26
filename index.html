@@ -133,9 +133,19 @@
         </div>
       </div>
 
+      <!-- Pulsing Hyper-Beam Ready Badge -->
+      <button id="hyper-badge" class="hyper-badge hidden" type="button">HYPER READY! [B]</button>
+
+      <!-- Interactive Sector 01 First-Flight Tutorial -->
+      <div id="tutorial-bar" class="tutorial-bar hidden" role="status" aria-live="polite">
+        <span id="tutorial-text" class="tutorial-text">STEP 1/4: MOVE — Use WASD / Arrows or drag the left pad</span>
+        <button id="btn-tutorial-skip" class="hud-btn" type="button">SKIP</button>
+      </div>
+
       <!-- Adaptive Touch Controls (Android / Touch devices) -->
       <div id="touch-controls" class="touch-controls hidden" aria-label="Touch Flight Controls">
         <div id="touch-pad" class="touch-pad">
+          <div id="touch-knob" class="touch-knob"></div>
           <span class="touch-hint">DRAG TO FLY</span>
         </div>
         <div class="touch-actions">
@@ -220,9 +230,10 @@
             <div class="mini-label mt-sm">SHIP LIVERY</div>
             <div id="livery-bar" class="livery-bar"></div>
 
-            <div class="mini-label mt-sm">START SECTOR</div>
+            <div class="mini-label mt-sm">START SECTOR &amp; MASTERY</div>
             <div class="sector-row">
               <select id="sector-select" class="sector-select" aria-label="Starting Sector"></select>
+              <span id="sector-best" class="chip accent-amber">☆☆☆ · —</span>
               <span id="weapon-summary" class="chip">WPN: TWIN PLASMA</span>
             </div>
           </div>
@@ -262,6 +273,7 @@
 
         <div class="hangar-actions">
           <button id="btn-launch" class="btn-primary">LAUNCH SORTIE</button>
+          <button id="btn-quick-launch" class="btn-secondary hidden" type="button">QUICK LAUNCH</button>
           <button id="btn-intro" class="btn-secondary" type="button">STORY INTRO</button>
           <button id="btn-hangar-help" class="btn-secondary" type="button">HOW TO PLAY [F1]</button>
           <button id="btn-install" class="btn-secondary hidden">INSTALL APP</button>
@@ -416,6 +428,22 @@
         </div>
       </div>
     </section>
+    <!-- First-Visit Sound Unlock Pill -->
+    <button id="audio-pill" class="audio-pill" type="button">♪ TAP TO ENABLE AUDIO</button>
+
+    <!-- Purchase Confirmation Modal -->
+    <section id="confirm-screen" class="overlay-screen hidden" aria-label="Confirm Purchase">
+      <div class="modal-card">
+        <div class="brand-kicker">CONFIRM SALVAGE PURCHASE</div>
+        <h2 id="confirm-title">BUY ITEM?</h2>
+        <p id="confirm-desc" class="gate-copy"></p>
+        <div class="modal-actions">
+          <button id="btn-confirm-yes" class="btn-primary" type="button">CONFIRM PURCHASE</button>
+          <button id="btn-confirm-no" class="btn-secondary" type="button">CANCEL</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Mobile Portrait Rotate Prompt -->
     <div id="rotate-prompt" class="rotate-prompt" role="status" aria-live="polite">
       <div class="rotate-card">

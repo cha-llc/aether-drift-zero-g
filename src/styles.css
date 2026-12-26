@@ -490,3 +490,95 @@ kbd { font-family: var(--font-mono); font-size: 10px; color: var(--text); backgr
   }
   .touch-btn { height: 42px; font-size: 9px; }
 }
+
+/* ---------- V12 UX POLISH: AUDIO PILL, TUTORIAL, HYPER BADGE & THUMBSTICK ---------- */
+.audio-pill {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: rgba(12, 17, 25, 0.92);
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.hyper-badge {
+  position: absolute;
+  top: max(74px, calc(env(safe-area-inset-top) + 60px));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 2px solid #34d399;
+  border-radius: 999px;
+  padding: 6px 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  animation: hyperPulse 0.9s ease-in-out infinite alternate;
+  z-index: 16;
+}
+@keyframes hyperPulse {
+  from { transform: translateX(-50%) scale(0.98); box-shadow: 0 0 8px rgba(52, 211, 153, 0.35); }
+  to   { transform: translateX(-50%) scale(1.06); box-shadow: 0 0 22px rgba(52, 211, 153, 0.78); }
+}
+
+.tutorial-bar {
+  position: absolute;
+  bottom: max(118px, calc(env(safe-area-inset-bottom) + 106px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(12, 17, 25, 0.9);
+  border: 1px solid var(--amber);
+  border-radius: 6px;
+  padding: 7px 12px;
+  pointer-events: auto;
+  z-index: 17;
+  max-width: min(460px, 84vw);
+}
+.tutorial-text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--amber);
+  letter-spacing: 0.05em;
+}
+
+.touch-knob {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(34, 211, 238, 0.75), rgba(34, 211, 238, 0.22));
+  border: 2px solid var(--cyan);
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transition: opacity 120ms ease;
+}
+.touch-btn {
+  position: relative;
+}
+.touch-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+#confirm-screen { z-index: 80; }
