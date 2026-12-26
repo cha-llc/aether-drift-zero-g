@@ -95,7 +95,7 @@ module.exports = async function handler(req, res) {
         const { rows } = await dbQuery(
           `SELECT code, raid_id, status, host_callsign, guest_callsign, host_token_hash, guest_token_hash,
                   host_state, guest_state, boss_state, offer_sdp, answer_sdp, updated_at
-           FROM coop_rooms WHERE code = $1 LIMIT 1`,
+           FROM coop_rooms WHERE code = $1 AND expires_at > NOW() LIMIT 1`,
           [code]
         );
         if (!rows.length) return sendError(res, 404, 'Room not found');
@@ -139,7 +139,7 @@ module.exports = async function handler(req, res) {
       const { rows } = await dbQuery(
         `SELECT code, raid_id, status, host_callsign, guest_callsign, updated_at
          FROM coop_rooms
-         WHERE status = 'waiting' AND guest_token_hash IS NULL
+         WHERE status = 'waiting' AND guest_token_hash IS NULL AND expires_at > NOW()
          ORDER BY updated_at DESC
          LIMIT 20`
       );
@@ -179,7 +179,7 @@ module.exports = async function handler(req, res) {
       if (action === 'join') {
         if (!checkRateLimit(`coop_join:${ip}`, 20)) return sendError(res, 429, 'Too many join attempts');
         const { rows } = await dbQuery(
-          `SELECT code, raid_id, status, host_callsign, guest_token_hash, host_state, offer_sdp FROM coop_rooms WHERE code = $1 LIMIT 1`,
+          `SELECT code, raid_id, status, host_callsign, guest_token_hash, host_state, offer_sdp FROM coop_rooms WHERE code = $1 AND expires_at > NOW() LIMIT 1`,
           [code]
         );
         if (!rows.length) return sendError(res, 404, 'Room not found');
@@ -193,7 +193,7 @@ module.exports = async function handler(req, res) {
         const { rows: updated } = await dbQuery(
           `UPDATE coop_rooms
            SET guest_callsign = $2, guest_token_hash = $3, guest_state = $4::jsonb, status = 'ready', updated_at = NOW(), expires_at = $5
-           WHERE code = $1 AND guest_token_hash IS NULL
+           WHERE code = $1 AND guest_token_hash IS NULL AND expires_at > NOW()
            RETURNING code, raid_id, host_callsign, host_state, offer_sdp`,
           [code, callsign, guestTokenHash, JSON.stringify(pilotState), expiresAt]
         );
@@ -215,7 +215,7 @@ module.exports = async function handler(req, res) {
       const { rows } = await dbQuery(
         `SELECT code, raid_id, status, host_callsign, guest_callsign, host_token_hash, guest_token_hash,
                 host_state, guest_state, boss_state, offer_sdp, answer_sdp
-         FROM coop_rooms WHERE code = $1 LIMIT 1`,
+         FROM coop_rooms WHERE code = $1 AND expires_at > NOW() LIMIT 1`,
         [code]
       );
       if (!rows.length) return sendError(res, 404, 'Room not found');

@@ -170,7 +170,7 @@ function createMemoryDb() {
     if (q.startsWith('UPDATE coop_rooms SET guest_callsign = $2')) {
       const [code, guest_callsign, guest_token_hash, guest_state_str, expires_at] = params;
       const r = rooms.get(code);
-      if (!r || r.guest_token_hash) return [];
+      if (!r || r.guest_token_hash || (q.includes('expires_at > NOW()') && Date.parse(r.expires_at) <= Date.now())) return [];
       r.guest_callsign = guest_callsign;
       r.guest_token_hash = guest_token_hash;
       r.guest_state = JSON.parse(guest_state_str || '{}');
@@ -222,11 +222,13 @@ function createMemoryDb() {
     }
     if (q.includes('FROM coop_rooms WHERE code = $1')) {
       const r = rooms.get(params[0]);
-      return r ? [{ ...r }] : [];
+      if (!r) return [];
+      if (q.includes('expires_at > NOW()') && Date.parse(r.expires_at) <= Date.now()) return [];
+      return [{ ...r }];
     }
     if (q.includes("FROM coop_rooms WHERE status = 'waiting'")) {
       return [...rooms.values()]
-        .filter((r) => r.status === 'waiting' && !r.guest_token_hash)
+        .filter((r) => r.status === 'waiting' && !r.guest_token_hash && Date.parse(r.expires_at) > Date.now())
         .map((r) => ({ code: r.code, raid_id: r.raid_id, status: r.status, host_callsign: r.host_callsign, guest_callsign: r.guest_callsign, updated_at: r.updated_at }));
     }
 
@@ -594,6 +596,30 @@ test('coop API enforces room tokens, prevents hijack/collision, relays SDP, trac
   }), hLeave);
   assert.equal(hLeave.statusCode, 200);
   assert.equal(db.rooms.has('APEX99'), false);
+
+  // Expired room cannot be joined or synced even without prior pruning
+  const expHost = makeRes();
+  await coopHandler(makeReq({
+    method: 'POST',
+    body: { action: 'host', code: 'OLD001', raidId: 'raid_01', callsign: 'ALPHA' }
+  }), expHost);
+  assert.equal(expHost.statusCode, 201);
+  db.rooms.get('OLD001').expires_at = new Date(Date.now() - 60000).toISOString();
+
+  const expJoin = makeRes();
+  await coopHandler(makeReq({
+    method: 'POST',
+    body: { action: 'join', code: 'OLD001', callsign: 'BRAVO' }
+  }), expJoin);
+  assert.equal(expJoin.statusCode, 404);
+
+  const expSync = makeRes();
+  await coopHandler(makeReq({
+    method: 'POST',
+    body: { action: 'sync', code: 'OLD001', pilot: { x: 0 } },
+    headers: { authorization: `Bearer ${expHost.body.token}` }
+  }), expSync);
+  assert.equal(expSync.statusCode, 404);
 
   neonHelper.setQueryExecutorForTests(null);
 });
