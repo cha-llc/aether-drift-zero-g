@@ -74,11 +74,15 @@
 
       <div class="hud-bottom-left">
         <div class="meter">
+          <div class="meter-head"><span>ENERGY SHIELD</span><span id="hud-shield-val" class="tabular">100%</span></div>
+          <div class="bar-track"><div id="hud-shield-fill" class="bar-fill shield"></div></div>
+        </div>
+        <div class="meter">
           <div class="meter-head"><span>HULL INTEGRITY</span><span id="hud-hull-val" class="tabular">100%</span></div>
           <div class="bar-track"><div id="hud-hull-fill" class="bar-fill cyan"></div></div>
         </div>
         <div class="meter">
-          <div class="meter-head"><span>OVERDRIVE BOOST [SHIFT]</span><span id="hud-boost-val" class="tabular">100%</span></div>
+          <div class="meter-head"><span>OVERDRIVE [SHIFT] / HYPER [B]</span><span id="hud-boost-val" class="tabular">100%</span></div>
           <div class="bar-track"><div id="hud-boost-fill" class="bar-fill amber"></div></div>
         </div>
         <div id="hud-challenge" class="challenge-chip">CHALLENGE: —</div>
@@ -87,6 +91,10 @@
 
       <div class="hud-bottom-right">
         <div class="ordnance-readout">
+          <div class="ordnance-item">
+            <span class="label">HYPER [B/R]</span>
+            <span id="hud-hyper" class="value accent-emerald tabular">0%</span>
+          </div>
           <div class="ordnance-item">
             <span class="label">WEAPON [1-4]</span>
             <span id="hud-weapon" class="value accent-cyan tabular">TWIN</span>
@@ -104,8 +112,8 @@
             <span id="hud-roll" class="value accent-cyan tabular">READY</span>
           </div>
           <div class="ordnance-item">
-            <span class="label">VELOCITY</span>
-            <span id="hud-speed" class="value tabular">1,420 M/S</span>
+            <span class="label">AUTO [Z/V]</span>
+            <span id="hud-auto" class="value tabular">OFF</span>
           </div>
         </div>
       </div>
@@ -118,9 +126,10 @@
         <div class="touch-actions">
           <button id="touch-fire" class="touch-btn fire" type="button">FIRE</button>
           <button id="touch-emp" class="touch-btn cyan" type="button">EMP</button>
-          <button id="touch-missile" class="touch-btn amber" type="button">MISSILE</button>
+          <button id="touch-missile" class="touch-btn amber" type="button">MSL</button>
           <button id="touch-boost" class="touch-btn cyan" type="button">BOOST</button>
           <button id="touch-roll" class="touch-btn" type="button">ROLL</button>
+          <button id="touch-hyper" class="touch-btn emerald" type="button">HYPER</button>
           <button id="touch-weapon" class="touch-btn" type="button">WPN</button>
         </div>
       </div>
@@ -150,8 +159,9 @@
         <!-- Mode & Difficulty Row -->
         <div class="mode-row">
           <div id="mode-bar" class="mode-bar" role="tablist" aria-label="Game Mode">
-            <button class="mode-pill active" data-mode="campaign" role="tab" aria-selected="true">CAMPAIGN (8 SECTORS)</button>
-            <button class="mode-pill" data-mode="endless" role="tab" aria-selected="false">ENDLESS ARCADE</button>
+            <button class="mode-pill active" data-mode="campaign" role="tab" aria-selected="true">CAMPAIGN (8)</button>
+            <button class="mode-pill" data-mode="daily" role="tab" aria-selected="false">DAILY CHALLENGE</button>
+            <button class="mode-pill" data-mode="endless" role="tab" aria-selected="false">ENDLESS</button>
             <button class="mode-pill" data-mode="bossrush" role="tab" aria-selected="false">BOSS RUSH</button>
           </div>
           <div id="diff-bar" class="mode-bar" role="radiogroup" aria-label="Difficulty">
@@ -170,13 +180,11 @@
                 <div class="ship-name">VX-09 KESTREL</div>
                 <div class="ship-role">Balanced Interceptor · Default: Twin Plasma</div>
                 <div class="spec-row"><span>AGILITY</span><div class="spec-bar"><i style="width:86%"></i></div></div>
-                <div class="spec-row"><span>ARMOR</span><div class="spec-bar"><i style="width:70%"></i></div></div>
                 <div class="spec-row"><span>FIREPOWER</span><div class="spec-bar"><i style="width:78%"></i></div></div>
               </button>
               <button class="ship-card" data-ship="bastion" role="radio" aria-checked="false">
                 <div class="ship-name">MK-IV BASTION</div>
                 <div class="ship-role">Heavy Gunship · 4x Homing Missiles</div>
-                <div class="spec-row"><span>AGILITY</span><div class="spec-bar"><i style="width:62%"></i></div></div>
                 <div class="spec-row"><span>ARMOR</span><div class="spec-bar"><i style="width:100%"></i></div></div>
                 <div class="spec-row"><span>FIREPOWER</span><div class="spec-bar"><i style="width:94%"></i></div></div>
               </button>
@@ -184,8 +192,12 @@
                 <div class="ship-name">S-77 PHANTOM</div>
                 <div class="ship-role">Recon Striker · Piercing Speed</div>
                 <div class="spec-row"><span>AGILITY</span><div class="spec-bar"><i style="width:100%"></i></div></div>
-                <div class="spec-row"><span>ARMOR</span><div class="spec-bar"><i style="width:55%"></i></div></div>
                 <div class="spec-row"><span>FIREPOWER</span><div class="spec-bar"><i style="width:88%"></i></div></div>
+              </button>
+              <button id="card-eclipse" class="ship-card locked" data-ship="eclipse" role="radio" aria-checked="false">
+                <div class="ship-name">★ X-00 ECLIPSE <span id="eclipse-lock" class="accent-amber">[2,500 CR / 6 MEDALS]</span></div>
+                <div class="ship-role">Secret Apex Prototype · Twin Nova + 5x Missiles + Max Speed</div>
+                <div class="spec-row"><span>APEX</span><div class="spec-bar"><i style="width:100%"></i></div></div>
               </button>
             </div>
 
@@ -202,13 +214,15 @@
           <!-- Right: Tabbed Command Console -->
           <div class="panel">
             <div class="panel-tabs">
-              <button id="tab-upgrades" class="panel-tab active" type="button">UPGRADES</button>
+              <button id="tab-modules" class="panel-tab active" type="button">AUTO TOOLS</button>
+              <button id="tab-upgrades" class="panel-tab" type="button">UPGRADES</button>
               <button id="tab-crew" class="panel-tab" type="button">CREW &amp; STORY</button>
               <button id="tab-rewards" class="panel-tab" type="button">MEDALS</button>
               <button id="tab-controls" class="panel-tab" type="button">CONTROLS</button>
             </div>
 
-            <div id="pane-upgrades" class="upgrade-list"></div>
+            <div id="pane-modules" class="upgrade-list"></div>
+            <div id="pane-upgrades" class="upgrade-list hidden"></div>
             <div id="pane-crew" class="crew-list hidden"></div>
             <div id="pane-rewards" class="medals-list hidden"></div>
 
@@ -291,6 +305,7 @@
             <p id="briefing-boss"></p>
           </div>
         </div>
+        <div id="briefing-choice" class="choice-row hidden"></div>
         <div class="modal-actions">
           <button id="btn-briefing-go" class="btn-primary">BEGIN MISSION [SPACE]</button>
           <button id="btn-briefing-help" class="btn-secondary">CONTROLS [F1]</button>
@@ -307,6 +322,13 @@
           <button id="opt-music" class="hud-btn opt-btn" type="button">MUSIC (BGM): ON</button>
           <button id="opt-sfx" class="hud-btn opt-btn" type="button">SOUND FX (SFX): ON</button>
           <button id="opt-cam" class="hud-btn opt-btn" type="button">CAMERA: CHASE</button>
+          <button id="opt-autofire" class="hud-btn opt-btn" type="button">AUTO-FIRE: OFF</button>
+          <button id="opt-gfx" class="hud-btn opt-btn" type="button">GRAPHICS: HIGH</button>
+          <button id="opt-haptics" class="hud-btn opt-btn" type="button">HAPTICS: ON</button>
+        </div>
+        <div class="sens-row">
+          <label for="opt-sens">AIM / TOUCH SENSITIVITY: <strong id="opt-sens-val">1.0x</strong></label>
+          <input id="opt-sens" type="range" min="0.6" max="1.8" step="0.1" value="1.0" />
         </div>
         <div class="help-grid">
           <div class="story-card">

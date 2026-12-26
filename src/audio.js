@@ -346,6 +346,81 @@ export class SoundSynth {
     osc.start(now); osc.stop(now + 0.095);
   }
 
+  playVoiceBlip(kind = 'ai') {
+    if (!this.ctx || this.muted || this.ctx.state === 'suspended') return;
+    const now = this.ctx.currentTime;
+    const base = kind === 'hostile' ? 180 : kind === 'command' ? 520 : kind === 'wing' ? 680 : 880;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = kind === 'hostile' ? 'sawtooth' : 'sine';
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.setValueAtTime(base * 1.18, now + 0.045);
+    g.gain.setValueAtTime(0.05, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(g); g.connect(this.sfxBus);
+    osc.start(now); osc.stop(now + 0.1);
+  }
+
+  playHyperBeam() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+    osc.frequency.exponentialRampToValueAtTime(90, now + 0.95);
+    osc2.frequency.setValueAtTime(280, now);
+    osc2.frequency.exponentialRampToValueAtTime(1040, now + 0.18);
+    osc2.frequency.exponentialRampToValueAtTime(180, now + 0.95);
+    g.gain.setValueAtTime(0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+    osc.connect(g); osc2.connect(g); g.connect(this.sfxBus);
+    osc.start(now); osc2.start(now);
+    osc.stop(now + 1.02); osc2.stop(now + 1.02);
+  }
+
+  playPickup() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [587.33, 880, 1174.66].forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + i * 0.04);
+      g.gain.setValueAtTime(0.09, now + i * 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.16);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(now + i * 0.04); osc.stop(now + i * 0.04 + 0.17);
+    });
+  }
+
+  tickHangarMusic(dt, active) {
+    if (!this.ctx || this.muted || this.musicMuted || !active || this.ctx.state === 'suspended') return;
+    const stepDur = 0.42;
+    this.musicAccum += dt;
+    if (this.musicAccum < stepDur) return;
+    this.musicAccum -= stepDur;
+    const now = this.ctx.currentTime;
+    const notes = [110, 130.81, 164.81, 146.83, 110, 164.81, 196.0, 164.81];
+    const freq = notes[this.musicStep % notes.length];
+    const osc = this.ctx.createOscillator();
+    const flt = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(480, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.055, now + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 1.6);
+    osc.connect(flt); flt.connect(g); g.connect(this.musicBus);
+    osc.start(now); osc.stop(now + stepDur * 1.7);
+    this.musicStep = (this.musicStep + 1) % 64;
+  }
+
   playCommsBeep() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
