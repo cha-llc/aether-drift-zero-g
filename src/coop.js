@@ -367,6 +367,18 @@ export class CoopClient {
     }
   }
 
+  destroy() {
+    this.leaveRoom();
+    if (this.bc) {
+      try { this.bc.close(); } catch (_) {}
+      this.bc = null;
+    }
+    if (this._onPageHide && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('pagehide', this._onPageHide);
+      this._onPageHide = null;
+    }
+  }
+
   sendEvent(event) {
     const ev = { ...event, id: `${this.pilotId}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, from: this.pilotId, callsign: this.callsign };
     this.seenEventIds.add(ev.id);
