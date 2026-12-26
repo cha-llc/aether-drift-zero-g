@@ -169,6 +169,12 @@ h2 { font-size: 25px; font-weight: 800; letter-spacing: 0.1em; }
 .mode-pill:hover, .diff-pill:hover { color: var(--text); border-color: rgba(255,255,255,0.28); }
 .mode-pill.active { background: rgba(255,140,26,0.16); border-color: var(--amber); color: var(--amber); }
 .diff-pill.active { background: rgba(34,211,238,0.14); border-color: var(--cyan); color: var(--cyan); }
+.mode-info {
+  background: rgba(12,17,25,0.72); border: 1px solid var(--border); border-left: 3px solid var(--amber);
+  border-radius: 4px; padding: 8px 12px; font-family: var(--font-mono); font-size: 11px;
+  color: var(--text); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.mode-info .mi-diff { color: var(--cyan); }
 
 .hangar-grid { display: grid; grid-template-columns: 0.96fr 1.04fr; gap: 16px; }
 @media (max-width: 860px) { .hangar-grid { grid-template-columns: 1fr; } }

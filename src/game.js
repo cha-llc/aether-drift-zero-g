@@ -454,25 +454,32 @@ class AetherDriftGame {
       });
     });
 
+    this.els.modeInfo = document.getElementById('mode-info');
+    this.els.btnLaunch = document.getElementById('btn-launch');
+
     document.querySelectorAll('.mode-pill').forEach((pill) => {
       pill.addEventListener('click', () => {
-        this.audio.unlock();
+        this.audio.unlock(); this.tracks.unlock();
         document.querySelectorAll('.mode-pill').forEach((p) => { p.classList.remove('active'); p.setAttribute('aria-selected', 'false'); });
         pill.classList.add('active'); pill.setAttribute('aria-selected', 'true');
         this.gameMode = pill.dataset.mode;
+        this._syncModeInfo();
         this.audio.playLockOn();
       });
     });
 
     document.querySelectorAll('.diff-pill').forEach((pill) => {
       pill.addEventListener('click', () => {
-        this.audio.unlock();
+        this.audio.unlock(); this.tracks.unlock();
         document.querySelectorAll('.diff-pill').forEach((p) => p.classList.remove('active'));
         pill.classList.add('active');
         this.difficulty = pill.dataset.diff;
+        this._syncModeInfo();
         this.audio.playLockOn();
       });
     });
+
+    this._syncModeInfo();
 
     const tabs = [
       ['tab-modules',  this.els.modulesPane],
@@ -838,6 +845,28 @@ class AetherDriftGame {
     if (this.els.optGfx) this.els.optGfx.textContent = `GRAPHICS: ${this.profile.settings.gfx.toUpperCase()}`;
     if (this.els.optHaptics) this.els.optHaptics.textContent = `HAPTICS: ${this.profile.settings.haptics ? 'ON' : 'OFF'}`;
     if (this.els.optSensVal) this.els.optSensVal.textContent = `${(this.profile.settings.sens || 1.0).toFixed(1)}x`;
+  }
+
+  _syncModeInfo() {
+    if (!this.els.modeInfo) return;
+    const d = DIFFICULTIES[this.difficulty] || DIFFICULTIES.pilot;
+    const modeDesc = {
+      campaign: 'STORY CAMPAIGN — Fight through 8 sectors to defeat Aether Sovereign.',
+      daily:    `DAILY CHALLENGE (${this.dailyMod.name}) — ${this.dailyMod.desc}`,
+      endless:  'ENDLESS ARCADE — Infinite looping sectors & scaling Salvage rewards.',
+      bossrush: 'BOSS RUSH — Back-to-back flagship boss fights across all 8 sectors.'
+    };
+    const launchText = {
+      campaign: 'LAUNCH CAMPAIGN',
+      daily:    'LAUNCH DAILY CHALLENGE',
+      endless:  'LAUNCH ENDLESS',
+      bossrush: 'LAUNCH BOSS RUSH'
+    };
+    this.els.modeInfo.innerHTML = `<span>${modeDesc[this.gameMode] || modeDesc.campaign}</span><span class="mi-diff">${d.label}: ${d.enemyHp}x HP · ${d.enemySpd}x SPD · ${d.rewardMult}x REWARDS</span>`;
+    if (this.els.btnLaunch) this.els.btnLaunch.textContent = launchText[this.gameMode] || 'LAUNCH SORTIE';
+    if (this.els.sectorSelect) {
+      this.els.sectorSelect.disabled = this.gameMode === 'daily' || this.gameMode === 'bossrush';
+    }
   }
 
   _openIntro() {
