@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aether-drift-v5';
+const CACHE_NAME = 'aether-drift-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './src/styles.css',
   './src/engine3d.js',
   './src/audio.js',
+  './src/tracks.js',
   './src/game.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
