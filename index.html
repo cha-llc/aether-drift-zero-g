@@ -71,11 +71,33 @@
         <span id="reward-sub" class="tabular">+150 CR</span>
       </div>
 
-      <!-- Boss Health Bar -->
+      <!-- Boss Health Bar(s) — supports Double Boss Raids -->
       <div id="boss-banner" class="boss-banner hidden">
         <div id="boss-title" class="boss-title">VALKYRIE HEAVY CRUISER // REACTOR EXPOSED</div>
         <div class="bar-track boss-track"><div id="boss-hp-fill" class="bar-fill crimson"></div></div>
       </div>
+      <div id="boss-banner-2" class="boss-banner boss-banner-2 hidden">
+        <div id="boss-title-2" class="boss-title">TWIN BOSS // SECONDARY TARGET</div>
+        <div class="bar-track boss-track"><div id="boss-hp-fill-2" class="bar-fill amber"></div></div>
+      </div>
+
+      <!-- Live Co-Op Squad Telemetry Card -->
+      <aside id="squad-hud" class="squad-hud hidden" aria-live="polite">
+        <div class="squad-head">
+          <span id="squad-conn-tag" class="squad-conn">LIVE TAB</span>
+          <strong id="squad-name">LT. WRAITH</strong>
+        </div>
+        <div class="squad-bars">
+          <div class="bar-track thin"><div id="squad-shield-fill" class="bar-fill shield"></div></div>
+          <div class="bar-track thin"><div id="squad-hull-fill" class="bar-fill emerald"></div></div>
+        </div>
+        <div class="squad-skills">
+          <button id="btn-team-link" class="team-btn" type="button" title="Squad Link Beam [U]">LINK [U] <span id="hud-link-cd">READY</span></button>
+          <button id="btn-team-dome" class="team-btn" type="button" title="Team Aegis Dome [I]">DOME [I] <span id="hud-dome-cd">READY</span></button>
+          <button id="btn-team-pulse" class="team-btn" type="button" title="Revive / Overdrive Pulse [O]">PULSE [O] <span id="hud-pulse-cd">READY</span></button>
+          <button id="btn-team-ping" class="team-btn ghost" type="button" title="Tactical Ping [Y]">PING [Y]</button>
+        </div>
+      </aside>
 
       <div class="hud-top-right">
         <span id="hud-fps" class="chip tabular">60 FPS</span>
@@ -194,6 +216,7 @@
         <div class="mode-row">
           <div id="mode-bar" class="mode-bar" role="tablist" aria-label="Game Mode">
             <button class="mode-pill active" data-mode="campaign" role="tab" aria-selected="true">CAMPAIGN (12)</button>
+            <button class="mode-pill coop-pill" data-mode="coop" role="tab" aria-selected="false">CO-OP SQUAD</button>
             <button class="mode-pill" data-mode="daily" role="tab" aria-selected="false">DAILY CHALLENGE</button>
             <button class="mode-pill" data-mode="endless" role="tab" aria-selected="false">ENDLESS</button>
             <button class="mode-pill" data-mode="bossrush" role="tab" aria-selected="false">BOSS RUSH</button>
@@ -252,6 +275,7 @@
             <div class="panel-tabs">
               <button id="tab-modules" class="panel-tab active" type="button">AUTO TOOLS</button>
               <button id="tab-upgrades" class="panel-tab" type="button">UPGRADES</button>
+              <button id="tab-bosses" class="panel-tab" type="button">BOSSES</button>
               <button id="tab-crew" class="panel-tab" type="button">CREW &amp; STORY</button>
               <button id="tab-rewards" class="panel-tab" type="button">MEDALS</button>
               <button id="tab-controls" class="panel-tab" type="button">CONTROLS</button>
@@ -259,6 +283,7 @@
 
             <div id="pane-modules" class="upgrade-list"></div>
             <div id="pane-upgrades" class="upgrade-list hidden"></div>
+            <div id="pane-bosses" class="crew-list hidden"></div>
             <div id="pane-crew" class="crew-list hidden"></div>
             <div id="pane-rewards" class="medals-list hidden"></div>
 
@@ -267,14 +292,13 @@
                 <li><kbd>W A S D</kbd> / <kbd>L-STICK</kbd><span>6-DOF Vector Flight</span></li>
                 <li><kbd>MOUSE</kbd> / <kbd>R-STICK</kbd><span>Gimbal Aim &amp; Radar Lock</span></li>
                 <li><kbd>LMB</kbd> / <kbd>SPACE</kbd> / <kbd>RT</kbd><span>Fire Primary Weapon</span></li>
-                <li><kbd>1 2 3 4</kbd><span>Switch Weapon (Twin/Flak/Rail/Nova)</span></li>
-                <li><kbd>X</kbd> / <kbd>G</kbd><span>EMP Shockwave (Clear Shots + Stun)</span></li>
-                <li><kbd>RMB</kbd> / <kbd>E</kbd> / <kbd>RB</kbd><span>Homing Missile Salvo</span></li>
-                <li><kbd>SHIFT</kbd> / <kbd>LT</kbd><span>Overdrive Afterburner</span></li>
-                <li><kbd>Q</kbd> / <kbd>F</kbd> / <kbd>LB</kbd><span>Barrel Roll / Deflect</span></li>
+                <li><kbd>1 – 6</kbd><span>Twin/Flak/Rail/Nova/Arc/Vortex</span></li>
+                <li><kbd>X</kbd> / <kbd>T</kbd> / <kbd>B</kbd><span>EMP / Chrono Field / Hyper-Beam</span></li>
+                <li><kbd>U</kbd> / <kbd>I</kbd> / <kbd>O</kbd> / <kbd>Y</kbd><span>Co-Op: Link / Dome / Pulse / Ping</span></li>
+                <li><kbd>RMB</kbd> / <kbd>E</kbd> / <kbd>Q</kbd><span>Homing Missiles / Barrel Roll</span></li>
                 <li><kbd>C</kbd> / <kbd>N</kbd> / <kbd>M</kbd><span>Camera / Music / Audio</span></li>
               </ul>
-              <div class="panel-title mt-sm">LOCAL FLIGHT RECORDS</div>
+              <div class="panel-title mt-sm">FLIGHT RECORDS (LOCAL / GLOBAL)</div>
               <ol id="leaderboard-list" class="leaderboard-list"></ol>
             </div>
           </div>
@@ -282,6 +306,7 @@
 
         <div class="hangar-actions">
           <button id="btn-launch" class="btn-primary">LAUNCH SORTIE</button>
+          <button id="btn-coop-lobby" class="btn-secondary coop-cta" type="button">SQUAD LOBBY</button>
           <button id="btn-quick-launch" class="btn-secondary hidden" type="button">QUICK LAUNCH</button>
           <button id="btn-intro" class="btn-secondary" type="button">STORY INTRO</button>
           <button id="btn-hangar-help" class="btn-secondary" type="button">HOW TO PLAY [F1]</button>
@@ -340,6 +365,7 @@
           <div class="story-card">
             <span class="story-tag">BOSS THREAT</span>
             <p id="briefing-boss"></p>
+            <p id="briefing-boss-lore" class="boss-lore-mini"></p>
           </div>
         </div>
         <div id="briefing-choice" class="choice-row hidden"></div>
@@ -466,6 +492,53 @@
         </div>
         <div class="modal-actions">
           <button id="btn-pilot-close" class="btn-secondary" type="button">CLOSE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Co-Op Squad Lobby Modal -->
+    <section id="coop-screen" class="overlay-screen hidden" aria-label="Live Co-Op Squad Lobby">
+      <div class="modal-card modal-wide coop-modal">
+        <div class="coop-top">
+          <div>
+            <div class="brand-kicker">SQUADRON LINK // DOUBLE BOSS RAIDS</div>
+            <h2>LIVE CO-OP LOBBY</h2>
+          </div>
+          <span id="coop-status-badge" class="chip accent-cyan">OFFLINE / SOLO</span>
+        </div>
+
+        <div class="coop-grid">
+          <div class="coop-col">
+            <div class="mini-label">SELECT TEAM-ONLY RAID (DOUBLE BOSS)</div>
+            <div id="raid-list" class="raid-list"></div>
+          </div>
+
+          <div class="coop-col">
+            <div class="mini-label">LIVE SQUAD ROOMS (AUTO-DISCOVER)</div>
+            <div id="coop-rooms" class="coop-rooms"></div>
+            <div class="pilot-create-row">
+              <input id="coop-code-input" class="pilot-input" type="text" maxlength="8" placeholder="ROOM CODE" autocomplete="off" />
+              <button id="btn-coop-join" class="btn-secondary" type="button">JOIN</button>
+              <button id="btn-coop-host" class="btn-primary" type="button">HOST ROOM</button>
+            </div>
+
+            <div class="mini-label mt-sm">INTERNET DIRECT P2P (NO SERVER NEEDED)</div>
+            <p class="coop-help">Share a Squad Code with a friend anywhere on Earth to link directly via encrypted WebRTC:</p>
+            <div class="p2p-row">
+              <button id="btn-p2p-offer" class="hud-btn opt-btn" type="button">1. GENERATE HOST CODE</button>
+              <button id="btn-p2p-accept" class="hud-btn opt-btn" type="button">2. JOIN WITH CODE</button>
+              <button id="btn-p2p-answer" class="hud-btn opt-btn" type="button">3. APPLY ANSWER</button>
+            </div>
+            <textarea id="p2p-code-box" class="p2p-box" rows="2" placeholder="Paste or copy P2P Squad Code here..."></textarea>
+            <div id="coop-p2p-msg" class="coop-msg"></div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-coop-launch" class="btn-primary" type="button">LAUNCH DOUBLE BOSS RAID</button>
+          <button id="btn-coop-ai" class="btn-secondary" type="button">LINK AI WINGMATE &amp; LAUNCH</button>
+          <button id="btn-coop-leave" class="btn-secondary hidden" type="button">LEAVE ROOM</button>
+          <button id="btn-coop-close" class="btn-secondary" type="button">CLOSE</button>
         </div>
       </div>
     </section>

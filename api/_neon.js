@@ -51,6 +51,16 @@ async function ensureSchema() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+  await neonQuery(`
+    CREATE TABLE IF NOT EXISTS coop_rooms (
+      code VARCHAR(10) PRIMARY KEY,
+      raid_id VARCHAR(16) NOT NULL,
+      host_callsign VARCHAR(16) NOT NULL,
+      guest_callsign VARCHAR(16),
+      state JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
 }
 
 module.exports = { getDatabaseUrl, neonQuery, ensureSchema };

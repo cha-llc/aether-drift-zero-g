@@ -21,11 +21,29 @@ const TRACKS = [
   // Sector 07: A minor — singularity breach
   { bpm: 142, root: 55.0,  scale: [0, 1, 3, 7, 8, 12],  prog: [0, -4, -1, -2], lead: [12, 8, 7, 3, 1, 3, 7, 8] },
   // Sector 08: D minor — final reckoning
-  { bpm: 146, root: 73.42, scale: [0, 3, 5, 7, 10, 12], prog: [0, -4, -2, -5], lead: [0, 7, 10, 12, 10, 7, 5, 7] }
+  { bpm: 146, root: 73.42, scale: [0, 3, 5, 7, 10, 12], prog: [0, -4, -2, -5], lead: [0, 7, 10, 12, 10, 7, 5, 7] },
+  // Sector 09: F# Phrygian — Void Rift cosmic stalker
+  { bpm: 140, root: 92.5,  scale: [0, 1, 3, 5, 7, 8, 12], prog: [0, -1, -4, -1], lead: [12, 8, 7, 3, 1, 0, 1, 3] },
+  // Sector 10: C# minor — Titanium Graveyard heavy forge
+  { bpm: 136, root: 69.3,  scale: [0, 2, 3, 6, 7, 10, 12], prog: [0, -5, -3, -2], lead: [0, 3, 6, 7, 10, 7, 6, 3] },
+  // Sector 11: E Dorian — Quantum Citadel crystal pulse
+  { bpm: 144, root: 82.41, scale: [0, 2, 3, 7, 9, 10, 12], prog: [0, -3, -5, -2], lead: [12, 9, 7, 10, 12, 14, 12, 9] },
+  // Sector 12: D harmonic minor — Omega Singularity apex finale
+  { bpm: 152, root: 73.42, scale: [0, 2, 3, 7, 8, 11, 12], prog: [0, -4, -1, -5], lead: [12, 11, 8, 7, 3, 7, 8, 11] }
 ];
 
 const BOSS_TRACK = {
   bpm: 152, root: 55.0, scale: [0, 1, 3, 6, 7, 10, 12], prog: [0, -1, -4, -5], lead: [12, 10, 7, 6, 7, 3, 1, 0]
+};
+
+const RAID_TRACK = {
+  // B minor — heroic Co-Op squad assault groove
+  bpm: 142, root: 61.74, scale: [0, 2, 3, 5, 7, 10, 12], prog: [0, -4, -2, -5], lead: [0, 7, 10, 12, 10, 7, 5, 3]
+};
+
+const DOUBLE_BOSS_TRACK = {
+  // C harmonic minor — relentless 160 BPM twin-lead double boss anthem
+  bpm: 160, root: 65.41, scale: [0, 2, 3, 6, 7, 8, 11, 12], prog: [0, -4, -1, -5], lead: [12, 11, 7, 8, 7, 3, 2, 0], harmony: [7, 8, 3, 7, 3, 0, -1, -5]
 };
 
 const SEMI = (freq, semitones) => freq * Math.pow(2, semitones / 12);
@@ -178,10 +196,12 @@ export class SoundSynth {
     });
   }
 
-  tickMusic(dt, active, bossMode) {
+  tickMusic(dt, active, bossMode, musicMode = 'normal') {
     if (!this.ctx || this.muted || this.musicMuted || !active) return;
     if (this.ctx.state === 'suspended') return;
-    const track = bossMode ? BOSS_TRACK : TRACKS[this.trackIndex % TRACKS.length];
+    const isDouble = musicMode === 'doubleboss';
+    const isRaid = musicMode === 'raid';
+    const track = isDouble ? DOUBLE_BOSS_TRACK : bossMode ? BOSS_TRACK : isRaid ? RAID_TRACK : TRACKS[this.trackIndex % TRACKS.length];
     const stepDur = 60 / track.bpm / 4; // 16th notes
     this.musicAccum += dt;
     if (this.musicAccum < stepDur) return;
@@ -195,24 +215,25 @@ export class SoundSynth {
     const chordRoot = SEMI(track.root, chordSemi);
 
     if (beatStep % 4 === 0) this._playKick(now);
+    if (isDouble && beatStep === 14) this._playKick(now);
     if (beatStep === 4 || beatStep === 12) this._playSnare(now);
-    if (beatStep % 2 === 1 || bossMode) this._playHat(now, beatStep % 4 === 2);
+    if (beatStep % 2 === 1 || bossMode || isDouble) this._playHat(now, beatStep % 4 === 2);
 
     if (beatStep === 0) {
       this._playPad(now, chordRoot, stepDur * 15);
     }
 
-    if (beatStep % 2 === 0 || bossMode) {
+    if (beatStep % 2 === 0 || bossMode || isDouble) {
       const bassOct = beatStep % 4 === 2 ? 12 : 0;
       const osc = this.ctx.createOscillator();
       const flt = this.ctx.createBiquadFilter();
       const g = this.ctx.createGain();
-      osc.type = bossMode ? 'sawtooth' : 'square';
+      osc.type = bossMode || isDouble ? 'sawtooth' : 'square';
       osc.frequency.setValueAtTime(SEMI(chordRoot, bassOct), now);
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(bossMode ? 960 : 620, now);
+      flt.frequency.setValueAtTime(isDouble ? 1180 : bossMode ? 960 : 620, now);
       flt.frequency.exponentialRampToValueAtTime(140, now + stepDur * 1.4);
-      g.gain.setValueAtTime(bossMode ? 0.19 : 0.15, now);
+      g.gain.setValueAtTime(isDouble ? 0.21 : bossMode ? 0.19 : 0.15, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 1.5);
       osc.connect(flt); flt.connect(g); g.connect(this.musicBus);
       osc.start(now); osc.stop(now + stepDur * 1.6);
@@ -224,24 +245,37 @@ export class SoundSynth {
     const ag = this.ctx.createGain();
     arp.type = 'triangle';
     arp.frequency.setValueAtTime(arpFreq, now);
-    ag.gain.setValueAtTime(bossMode ? 0.11 : 0.085, now);
+    ag.gain.setValueAtTime(isDouble ? 0.12 : bossMode ? 0.11 : 0.085, now);
     ag.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 0.9);
     arp.connect(ag); ag.connect(this.musicBus);
     arp.start(now); arp.stop(now + stepDur);
 
-    if ((bar === 1 || bar === 3 || bossMode) && beatStep % 2 === 0) {
-      const note = track.lead[(beatStep / 2) % track.lead.length];
+    if ((bar === 1 || bar === 3 || bossMode || isRaid || isDouble) && beatStep % 2 === 0) {
+      const idx = (beatStep / 2) % track.lead.length;
+      const note = track.lead[idx];
       const lead = this.ctx.createOscillator();
       const lflt = this.ctx.createBiquadFilter();
       const lg = this.ctx.createGain();
       lead.type = 'sawtooth';
       lead.frequency.setValueAtTime(SEMI(track.root * 4, note), now);
       lflt.type = 'lowpass';
-      lflt.frequency.setValueAtTime(bossMode ? 2200 : 1650, now);
-      lg.gain.setValueAtTime(bossMode ? 0.13 : 0.105, now);
+      lflt.frequency.setValueAtTime(isDouble ? 2600 : bossMode ? 2200 : 1650, now);
+      lg.gain.setValueAtTime(isDouble ? 0.14 : bossMode ? 0.13 : 0.105, now);
       lg.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 1.9);
       lead.connect(lflt); lflt.connect(lg); lg.connect(this.musicBus);
       lead.start(now); lead.stop(now + stepDur * 2.0);
+
+      // Dual-lead harmony synth for Double Boss battles!
+      if (isDouble && track.harmony) {
+        const harm = this.ctx.createOscillator();
+        const hg = this.ctx.createGain();
+        harm.type = 'square';
+        harm.frequency.setValueAtTime(SEMI(track.root * 4, track.harmony[idx % track.harmony.length]), now);
+        hg.gain.setValueAtTime(0.075, now);
+        hg.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 1.8);
+        harm.connect(lflt); lflt.connect(hg); hg.connect(this.musicBus);
+        harm.start(now); harm.stop(now + stepDur * 1.9);
+      }
     }
 
     this.musicStep = (this.musicStep + 1) % 64;
@@ -380,6 +414,75 @@ export class SoundSynth {
     osc.connect(g); osc2.connect(g); g.connect(this.sfxBus);
     osc.start(now); osc2.start(now);
     osc.stop(now + 1.02); osc2.stop(now + 1.02);
+  }
+
+  playBossSting() {
+    if (!this.ctx || this.muted || this.ctx.state === 'suspended') return;
+    const now = this.ctx.currentTime;
+    // Dramatic low brass horn chord + sub impact for boss entrances
+    [55.0, 65.41, 82.41].forEach((freq) => {
+      const osc = this.ctx.createOscillator();
+      const flt = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.94, now + 0.85);
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(900, now);
+      flt.frequency.exponentialRampToValueAtTime(180, now + 0.85);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      osc.connect(flt); flt.connect(g); g.connect(this.sfxBus);
+      osc.start(now); osc.stop(now + 0.92);
+    });
+  }
+
+  playLinkBeam() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [330, 495, 660].forEach((f) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.4, now + 0.25);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.5, now + 0.72);
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(now); osc.stop(now + 0.78);
+    });
+  }
+
+  playTeamShield() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [392, 523.25, 659.25, 783.99].forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + i * 0.04);
+      g.gain.setValueAtTime(0.11, now + i * 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.45);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(now + i * 0.04); osc.stop(now + i * 0.04 + 0.48);
+    });
+  }
+
+  playTeamPulse() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [440, 659.25, 880, 1318.5].forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now + i * 0.05);
+      g.gain.setValueAtTime(0.12, now + i * 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.34);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(now + i * 0.05); osc.stop(now + i * 0.05 + 0.36);
+    });
   }
 
   playPickup() {

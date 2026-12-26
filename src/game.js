@@ -14,6 +14,8 @@
 import { Engine3D } from './engine3d.js';
 import { SoundSynth } from './audio.js';
 import { TrackPlayer } from './tracks.js';
+import { BOSS_DOSSIERS, SECTOR_BOSS_DOSSIER_IDS, COOP_MISSIONS } from './lore.js';
+import { CoopClient } from './coop.js';
 
 const SHIP_SPECS = {
   kestrel: { name: 'VX-09 KESTREL', mesh: 'kestrel', speed: 34, maxHull: 100, maxShield: 60,  missiles: 2, defaultWpn: 'twin' },
@@ -135,7 +137,10 @@ const MEDALS = [
   { id: 'boss_slayer',   name: 'FLAGSHIP BREAKER', desc: 'Defeat any Sector Boss',           reward: 500 },
   { id: 'combo_king',    name: 'UNSTOPPABLE',      desc: 'Reach a x4.0 combo multiplier',    reward: 450 },
   { id: 'hero_helios',   name: 'HELIOS SAVIOR',    desc: 'Beat Sector 08 — Aether Sovereign',reward: 1500 },
-  { id: 'omega_victor',  name: 'OMEGA SLAYER',     desc: 'Beat Sector 12 — Aether Omega',    reward: 2500 }
+  { id: 'omega_victor',  name: 'OMEGA SLAYER',     desc: 'Beat Sector 12 — Aether Omega',    reward: 2500 },
+  { id: 'squad_pact',    name: 'SQUADRON PACT',    desc: 'Deploy into a live Co-Op Raid',    reward: 300 },
+  { id: 'tether_master', name: 'TETHER MASTER',    desc: 'Fire Squad Link Beam [U]',         reward: 400 },
+  { id: 'dual_slayer',   name: 'TWIN BREAKER',     desc: 'Defeat a Double Boss Raid pair',   reward: 1200 }
 ];
 
 const SECTORS = [
@@ -168,7 +173,7 @@ const SECTORS = [
     char: 'wraith', text: 'Tight lane ahead! Choose your tactical doctrine before breaching the Ironclad Gate!',
     bossType: 'turret', bossName: 'IRONCLAD GATEKEEPER // HEAVY RELAY', bossHp: 620, bossChar: 'vex',
     bossLine: 'You made it past the belt, little pilot. Let us see how long you survive my bastion.',
-    duration: 25, hazards: ['laser', 'asteroid'], challenge: { kind: 'emp', goal: 1, label: 'TRIGGER 1 EMP BLAST', reward: 280 },
+    duration: 25, hazards: ['laser', 'asteroid'], challenge: { kind: 'deflect', goal: 2, label: 'DEFLECT 2 SHOTS [Q]', reward: 320 },
     choices: [
       { id: 'overclock', label: 'OVERCLOCK WEAPONS', desc: '+30% weapon damage this sector' },
       { id: 'fortify',   label: 'REINFORCE SHIELDS', desc: 'Full shield + hull boost & +150 CR' }
@@ -188,7 +193,7 @@ const SECTORS = [
     char: 'soren', text: 'This is where Sovereign manufactures drones. Cut right through their shipyard lanes!',
     bossType: 'cruiser', bossName: 'CRYO DREADNOUGHT // FOUNDRY CORE', bossHp: 880, bossChar: 'helios',
     bossLine: 'Warning: dreadnought armor amplified. Fire your Hyper-Beam [B] when charged!',
-    duration: 24, hazards: ['laser'], challenge: { kind: 'rings', goal: 2, label: 'PASS 2 WARP RINGS', reward: 380 },
+    duration: 24, hazards: ['laser'], challenge: { kind: 'combo', goal: 3, label: 'REACH x3.0 COMBO', reward: 420 },
     fogColor: [0.018, 0.044, 0.068], keyColor: [0.74, 0.90, 1.0], rimColor: [0.22, 0.78, 0.98], starColor: [0.78, 0.94, 1.0], planetTint: [0.28, 0.72, 1.0]
   },
   {
@@ -216,7 +221,7 @@ const SECTORS = [
     char: 'wraith', text: 'Sovereign tore open a subspace rift! A Void Leviathan is stalking the outer perimeter!',
     bossType: 'leviathan', bossName: 'VOID LEVIATHAN // RIFT STALKER', bossHp: 1480, bossChar: 'wraith',
     bossLine: 'Watch those twin violet wings—trigger Chrono Field [T] to slow its 5-way void volleys!',
-    duration: 24, hazards: ['laser', 'asteroid'], challenge: { kind: 'kills', goal: 12, label: 'DESTROY 12 HOSTILES', reward: 650 },
+    duration: 24, hazards: ['laser', 'asteroid'], challenge: { kind: 'chrono', goal: 1, label: 'TRIGGER CHRONO [T]', reward: 680 },
     fogColor: [0.040, 0.018, 0.068], keyColor: [0.85, 0.72, 1.0], rimColor: [0.72, 0.30, 1.0], starColor: [0.92, 0.84, 1.0], planetTint: [0.65, 0.28, 0.95]
   },
   {
@@ -292,6 +297,20 @@ class AetherDriftGame {
     this.aegisTimer = 0;
     this.droneTimer = 0;
     this.chronoTime = 0;
+    this.selectedRaidId = COOP_MISSIONS[0].id;
+    this.bossEntity2 = null;
+    this.teamDomeTime = 0;
+    this.teamOverdriveTime = 0;
+    this.linkBeamTime = 0;
+    this.linkCd = 0; this.domeCd = 0; this.pulseCd = 0;
+    this.lastLocalBossHitAt = 0; this.lastPeerBossHitAt = 0;
+    this.aiMate = { x: 7.5, y: 1.0, z: 0, roll: 0, fireCd: 0 };
+    this.coop = new CoopClient({
+      callsign: this._getActivePilot()?.callsign || 'VANGUARD',
+      onEvent: (ev) => this._handleCoopEvent(ev),
+      onRooms: (rooms) => this._renderCoopRooms(rooms),
+      onStatus: (text) => this._syncCoopStatusUI(text)
+    });
     this.tutorialStep = -1;
     this.tutorialTimer = 0;
     this.sectorElapsed = 0;
@@ -300,6 +319,7 @@ class AetherDriftGame {
     this.score = 0; this.runCredits = 0; this.runXp = 0; this.kills = 0;
     this.runRings = 0; this.runAsteroids = 0; this.runEmps = 0; this.runChallengesDone = 0;
     this.sectorKills = 0; this.sectorRings = 0; this.sectorAsteroids = 0; this.sectorEmps = 0;
+    this.sectorChronos = 0; this.sectorDeflects = 0; this.sectorCrits = 0; this.sectorLinks = 0; this.sectorSyncs = 0;
     this.challengeDone = false;
     this.combo = 1.0; this.maxCombo = 1.0; this.comboTimer = 0;
     this.sectorIndex = 0; this.sectorProgress = 0;
@@ -318,9 +338,11 @@ class AetherDriftGame {
     this._renderModules();
     this._renderLiveries();
     this._renderUpgrades();
+    this._renderBossDossiers();
     this._renderCrew();
     this._renderMedals();
     this._renderLeaderboard();
+    this._renderRaidList();
     this._syncRankHeader();
     this._syncOptionLabels();
     this._syncEclipseCard();
@@ -469,6 +491,7 @@ class AetherDriftGame {
     this._renderLiveries();
     this._renderUpgrades();
     this._renderCrew();
+    this._renderBossDossiers();
     this._renderMedals();
     this._renderLeaderboard();
     this._syncRankHeader();
@@ -478,6 +501,7 @@ class AetherDriftGame {
     this._syncSectorBest();
     this._closePilotModal();
     const cur = this._getActivePilot();
+    if (this.coop) this.coop.setCallsign(cur?.callsign || 'VANGUARD');
     this._showToast(`PILOT: ${cur?.callsign || 'PILOT'}`, 'PROFILE LOADED');
   }
 
@@ -694,9 +718,29 @@ class AetherDriftGame {
 
     this._syncModeInfo();
 
+    this.els.bossesPane = document.getElementById('pane-bosses');
+    this.els.bossBanner2 = document.getElementById('boss-banner-2');
+    this.els.bossTitle2 = document.getElementById('boss-title-2');
+    this.els.bossFill2 = document.getElementById('boss-hp-fill-2');
+    this.els.briefingBossLore = document.getElementById('briefing-boss-lore');
+    this.els.squadHud = document.getElementById('squad-hud');
+    this.els.squadConnTag = document.getElementById('squad-conn-tag');
+    this.els.squadName = document.getElementById('squad-name');
+    this.els.squadShieldFill = document.getElementById('squad-shield-fill');
+    this.els.squadHullFill = document.getElementById('squad-hull-fill');
+    this.els.hudLinkCd = document.getElementById('hud-link-cd');
+    this.els.hudDomeCd = document.getElementById('hud-dome-cd');
+    this.els.hudPulseCd = document.getElementById('hud-pulse-cd');
+    this.els.coopScreen = document.getElementById('coop-screen');
+    this.els.coopStatusBadge = document.getElementById('coop-status-badge');
+    this.els.coopRooms = document.getElementById('coop-rooms');
+    this.els.coopP2pMsg = document.getElementById('coop-p2p-msg');
+    this.els.btnCoopLeave = document.getElementById('btn-coop-leave');
+
     const tabs = [
       ['tab-modules',  this.els.modulesPane],
       ['tab-upgrades', this.els.upgradesPane],
+      ['tab-bosses',   this.els.bossesPane],
       ['tab-crew',     this.els.crewPane],
       ['tab-rewards',  this.els.rewardsPane],
       ['tab-controls', this.els.controlsPane]
@@ -725,7 +769,10 @@ class AetherDriftGame {
       this.audio.playLockOn();
     });
 
-    document.getElementById('btn-launch').addEventListener('click', () => this.startGame());
+    document.getElementById('btn-launch').addEventListener('click', () => {
+      if (this.gameMode === 'coop') this._openCoopLobby();
+      else this.startGame();
+    });
     document.getElementById('btn-retry').addEventListener('click', () => this.startGame());
     document.getElementById('btn-hangar').addEventListener('click', () => this.returnToHangar());
     document.getElementById('btn-abort').addEventListener('click', () => this.returnToHangar());
@@ -862,6 +909,74 @@ class AetherDriftGame {
       });
     }
 
+    const btnCoopLobby = document.getElementById('btn-coop-lobby');
+    if (btnCoopLobby) btnCoopLobby.addEventListener('click', () => this._openCoopLobby());
+    const btnCoopClose = document.getElementById('btn-coop-close');
+    if (btnCoopClose) btnCoopClose.addEventListener('click', () => this._closeCoopLobby());
+    const btnCoopHost = document.getElementById('btn-coop-host');
+    if (btnCoopHost) btnCoopHost.addEventListener('click', () => {
+      const code = this.coop.hostRoom(this.selectedRaidId);
+      const inp = document.getElementById('coop-code-input');
+      if (inp) inp.value = code;
+      if (this.els.coopP2pMsg) this.els.coopP2pMsg.textContent = `Room ${code} live! Open another tab or share code to team up.`;
+      this.audio.playLockOn();
+    });
+    const btnCoopJoin = document.getElementById('btn-coop-join');
+    if (btnCoopJoin) btnCoopJoin.addEventListener('click', () => {
+      const code = (document.getElementById('coop-code-input')?.value || '').trim();
+      if (this.coop.joinRoom(code, this.selectedRaidId)) {
+        if (this.els.coopP2pMsg) this.els.coopP2pMsg.textContent = `Connecting to room ${code.toUpperCase()}...`;
+        this.audio.playLockOn();
+      }
+    });
+    const btnCoopLeave = document.getElementById('btn-coop-leave');
+    if (btnCoopLeave) btnCoopLeave.addEventListener('click', () => {
+      this.coop.leaveRoom();
+      if (this.els.coopP2pMsg) this.els.coopP2pMsg.textContent = 'Left squad room.';
+    });
+    const btnCoopLaunch = document.getElementById('btn-coop-launch');
+    if (btnCoopLaunch) btnCoopLaunch.addEventListener('click', () => this._launchCoopRaid(false));
+    const btnCoopAi = document.getElementById('btn-coop-ai');
+    if (btnCoopAi) btnCoopAi.addEventListener('click', () => this._launchCoopRaid(true));
+
+    const p2pBox = document.getElementById('p2p-code-box');
+    const btnOffer = document.getElementById('btn-p2p-offer');
+    if (btnOffer && p2pBox) btnOffer.addEventListener('click', async () => {
+      try {
+        this.els.coopP2pMsg.textContent = 'Generating encrypted WebRTC Squad Code...';
+        const code = await this.coop.createP2POffer(this.selectedRaidId);
+        p2pBox.value = code;
+        try { await navigator.clipboard.writeText(code); } catch (_) {}
+        this.els.coopP2pMsg.textContent = 'Host Code ready (& copied)! Send it to your friend, then paste their Answer Code & press 3.';
+      } catch (err) { this.els.coopP2pMsg.textContent = `P2P Error: ${err.message}`; }
+    });
+    const btnAccept = document.getElementById('btn-p2p-accept');
+    if (btnAccept && p2pBox) btnAccept.addEventListener('click', async () => {
+      try {
+        this.els.coopP2pMsg.textContent = 'Joining Host Squad Code...';
+        const ans = await this.coop.acceptP2POffer(p2pBox.value);
+        p2pBox.value = ans;
+        try { await navigator.clipboard.writeText(ans); } catch (_) {}
+        this.els.coopP2pMsg.textContent = 'Answer Code generated (& copied)! Send it back to the Host to connect live!';
+      } catch (err) { this.els.coopP2pMsg.textContent = `P2P Error: ${err.message}`; }
+    });
+    const btnAnswer = document.getElementById('btn-p2p-answer');
+    if (btnAnswer && p2pBox) btnAnswer.addEventListener('click', async () => {
+      try {
+        await this.coop.applyP2PAnswer(p2pBox.value);
+        this.els.coopP2pMsg.textContent = 'Live Direct P2P link established!';
+      } catch (err) { this.els.coopP2pMsg.textContent = `P2P Error: ${err.message}`; }
+    });
+
+    const btnTL = document.getElementById('btn-team-link');
+    if (btnTL) btnTL.addEventListener('click', () => this._fireTeamLink());
+    const btnTD = document.getElementById('btn-team-dome');
+    if (btnTD) btnTD.addEventListener('click', () => this._fireTeamDome());
+    const btnTP = document.getElementById('btn-team-pulse');
+    if (btnTP) btnTP.addEventListener('click', () => this._fireTeamPulse());
+    const btnPing = document.getElementById('btn-team-ping');
+    if (btnPing) btnPing.addEventListener('click', () => this._sendTeamPing());
+
     this._syncQuickLaunch();
     this._syncSectorBest();
   }
@@ -982,6 +1097,211 @@ class AetherDriftGame {
     `).join('');
   }
 
+  _renderBossDossiers() {
+    if (!this.els.bossesPane) return;
+    const defeated = this.profile.defeatedBosses || [];
+    this.els.bossesPane.innerHTML = Object.values(BOSS_DOSSIERS).map((b) => {
+      const done = defeated.includes(b.id);
+      return `
+        <div class="crew-card boss-dossier-card ${done ? 'defeated' : ''}">
+          <div class="crew-avatar">${b.svg}</div>
+          <div class="crew-meta">
+            <div class="boss-dossier-head">
+              <span class="crew-name">${b.codename}</span>
+              <span class="boss-threat-pill">${done ? 'DEFEATED ✓' : b.threat}</span>
+            </div>
+            <span class="crew-role">${b.faction} · ${b.origin}</span>
+            <p class="crew-bio">${b.backstory}</p>
+            <p class="boss-quote">${b.quote}</p>
+            <p class="boss-weak">WEAKNESS: ${b.weakness}</p>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  _renderRaidList() {
+    const el = document.getElementById('raid-list');
+    if (!el) return;
+    el.innerHTML = COOP_MISSIONS.map((r) => `
+      <button class="raid-card ${r.id === this.selectedRaidId ? 'active' : ''}" data-raid="${r.id}" type="button">
+        <div class="raid-name">${r.name}</div>
+        <div class="raid-sub">${r.bossA.name} + ${r.bossB.name} · ${r.subtitle}</div>
+        <div class="raid-reward">OBJ: ${r.challenge.label} · REWARD +${r.reward.toLocaleString()} CR</div>
+      </button>
+    `).join('');
+    el.querySelectorAll('[data-raid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectedRaidId = btn.dataset.raid;
+        this.audio.playLockOn();
+        this._renderRaidList();
+      });
+    });
+  }
+
+  _renderCoopRooms(rooms = []) {
+    if (!this.els.coopRooms) return;
+    if (!rooms.length) {
+      this.els.coopRooms.innerHTML = '<div class="coop-empty">No open rooms right now. Click HOST ROOM (open a 2nd tab to test live!) or use Direct P2P Squad Codes below.</div>';
+      return;
+    }
+    this.els.coopRooms.innerHTML = rooms.map((r) => {
+      const tag = r.source === 'net' ? 'NET' : 'TAB';
+      const raid = COOP_MISSIONS.find((m) => m.id === (r.raid_id || r.raidId)) || COOP_MISSIONS[0];
+      const name = String(r.host_callsign || 'PILOT').replace(/[<>&"]/g, '');
+      return `
+        <div class="coop-room-row">
+          <span><strong>${r.code}</strong> · ${name} · ${raid.name} [${tag}]</span>
+          <button class="upgrade-btn" data-join-code="${r.code}" data-join-raid="${raid.id}" type="button">JOIN</button>
+        </div>
+      `;
+    }).join('');
+    this.els.coopRooms.querySelectorAll('[data-join-code]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectedRaidId = btn.dataset.joinRaid || this.selectedRaidId;
+        this.coop.joinRoom(btn.dataset.joinCode, this.selectedRaidId);
+        if (this.els.coopP2pMsg) this.els.coopP2pMsg.textContent = `Joining ${btn.dataset.joinCode}...`;
+        this.audio.playLockOn();
+      });
+    });
+  }
+
+  _syncCoopStatusUI(text) {
+    if (this.els.coopStatusBadge) this.els.coopStatusBadge.textContent = text;
+    if (this.els.btnCoopLeave) this.els.btnCoopLeave.classList.toggle('hidden', !this.coop.roomCode && this.coop.transport === 'none');
+    if (this.els.squadConnTag) {
+      this.els.squadConnTag.textContent =
+        this.coop.transport === 'webrtc' ? 'LIVE P2P' :
+        this.coop.transport === 'net' ? 'LIVE NET' :
+        this.coop.transport === 'tab' ? 'LIVE TAB' : 'AI SYNC';
+    }
+    if (this.els.squadName) this.els.squadName.textContent = this.coop.peer?.callsign || 'LT. WRAITH';
+  }
+
+  _openCoopLobby() {
+    this.audio.unlock(); this.tracks.unlock();
+    this.coop.setCallsign(this._getActivePilot()?.callsign || 'VANGUARD');
+    this._renderRaidList();
+    this._syncCoopStatusUI(this.coop.getStatusText());
+    if (this.els.coopScreen) this.els.coopScreen.classList.remove('hidden');
+    this.coop.refreshRooms();
+  }
+
+  _closeCoopLobby() {
+    if (this.els.coopScreen) this.els.coopScreen.classList.add('hidden');
+  }
+
+  _launchCoopRaid(forceAi = false) {
+    if (forceAi || !this.coop.connected) this.coop.enableAiSync();
+    this.gameMode = 'coop';
+    document.querySelectorAll('.mode-pill').forEach((p) => {
+      const on = p.dataset.mode === 'coop';
+      p.classList.toggle('active', on);
+      p.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    this._closeCoopLobby();
+    this._syncModeInfo();
+    this.startGame();
+    if (this.coop.roomCode && this.coop.transport !== 'ai') {
+      this.coop.sendEvent({ type: 'start_raid', raidId: this.selectedRaidId });
+    }
+  }
+
+  _handleCoopEvent(ev) {
+    if (!ev) return;
+    if (ev.type === 'peer_joined') {
+      this._showToast('SQUAD LINKED!', `${ev.callsign || 'PARTNER'} JOINED`);
+      this.audio.playTeamShield();
+      this._syncCoopStatusUI(this.coop.getStatusText());
+    } else if (ev.type === 'start_raid' && this.state === 'hangar') {
+      this.selectedRaidId = ev.raidId || this.selectedRaidId;
+      this._launchCoopRaid(false);
+    } else if (ev.type === 'boss_dmg' && this.state === 'playing') {
+      const target = ev.slot === 'B' ? this.bossEntity2 : this.bossEntity;
+      if (target && target.hp > 0) {
+        this.lastPeerBossHitAt = this.time;
+        target.hp = Math.max(0, target.hp - (Number(ev.dmg) || 0));
+        this._spawnExplosion(target.x, target.y, target.z + 2, [0.35, 1.0, 0.72], 4, 0.55);
+        if (target.hp <= 0) {
+          const idx = this.enemies.indexOf(target);
+          if (idx >= 0) this._destroyEnemy(idx);
+        }
+      }
+    } else if (ev.type === 'team_link') {
+      this.linkBeamTime = 1.25;
+      this.player.hyper = Math.min(100, this.player.hyper + 15);
+      this._spawnPopup(this.player.x, this.player.y + 2, this.player.z, 'SQUAD LINK!', '#22d3ee');
+      this.audio.playLinkBeam();
+    } else if (ev.type === 'team_dome') {
+      this.teamDomeTime = 3.2;
+      this.player.shield = Math.min(this.player.maxShield, this.player.shield + this.player.maxShield * 0.5);
+      this._spawnPopup(this.player.x, this.player.y + 2, this.player.z, 'AEGIS DOME!', '#38bdf8');
+      this.audio.playTeamShield();
+    } else if (ev.type === 'team_pulse') {
+      this.teamOverdriveTime = 5.0;
+      this.player.hull = Math.min(this.player.maxHull, this.player.hull + this.player.maxHull * 0.35);
+      this._spawnPopup(this.player.x, this.player.y + 2, this.player.z, 'SQUAD PULSE!', '#34d399');
+      this.audio.playTeamPulse();
+    } else if (ev.type === 'ping') {
+      this._showComms('wraith', `[${ev.callsign || 'PARTNER'}]: ${ev.msg || 'FOCUS TARGET!'}`, 4.0);
+      this.audio.playCommsBeep();
+    }
+  }
+
+  _fireTeamLink() {
+    if (this.gameMode !== 'coop' || this.linkCd > 0) return;
+    this.linkCd = 14.0;
+    this.linkBeamTime = 1.35;
+    this.sectorLinks += 1;
+    this.player.hyper = Math.min(100, this.player.hyper + 15);
+    this.audio.playLinkBeam();
+    this._haptic([40, 20, 60]);
+    this._awardMedal('tether_master');
+    this._spawnPopup(this.player.x, this.player.y + 2.2, this.player.z, 'SQUAD LINK BEAM!', '#22d3ee');
+    // Slice every enemy and boss between the squad tether line!
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      const dmg = e.isBoss ? 190 : 999;
+      e.hp -= dmg;
+      this._spawnExplosion(e.x, e.y, e.z, [0.22, 0.92, 1.0], 10, 1.0);
+      if (e.isBoss) this.coop.sendEvent({ type: 'boss_dmg', slot: e.bossSlot || 'A', dmg });
+      if (e.hp <= 0) this._destroyEnemy(i);
+    }
+    this.coop.sendEvent({ type: 'team_link' });
+    this._updateChallengeChip();
+  }
+
+  _fireTeamDome() {
+    if (this.gameMode !== 'coop' || this.domeCd > 0) return;
+    this.domeCd = 16.0;
+    this.teamDomeTime = 3.2;
+    this.player.shield = Math.min(this.player.maxShield, this.player.shield + this.player.maxShield * 0.5);
+    this.enemyBullets = [];
+    this.audio.playTeamShield();
+    this._haptic(30);
+    this._spawnPopup(this.player.x, this.player.y + 2.2, this.player.z, 'AEGIS DOME!', '#38bdf8');
+    this.coop.sendEvent({ type: 'team_dome' });
+  }
+
+  _fireTeamPulse() {
+    if (this.gameMode !== 'coop' || this.pulseCd > 0) return;
+    this.pulseCd = 18.0;
+    this.teamOverdriveTime = 5.0;
+    this.player.hull = Math.min(this.player.maxHull, this.player.hull + this.player.maxHull * 0.35);
+    this.audio.playTeamPulse();
+    this._haptic([25, 25, 45]);
+    this._spawnPopup(this.player.x, this.player.y + 2.2, this.player.z, 'OVERDRIVE + REVIVE!', '#34d399');
+    this.coop.sendEvent({ type: 'team_pulse' });
+  }
+
+  _sendTeamPing() {
+    if (this.gameMode !== 'coop') return;
+    const msg = this.bossEntity && this.bossEntity2 ? 'FOCUS TWIN BOSSES — LINK READY!' : 'FORM UP ON MY WING!';
+    this._showComms('wraith', `[${this._getActivePilot()?.callsign || 'YOU'}]: ${msg}`, 3.5);
+    this.audio.playCommsBeep();
+    this.coop.sendEvent({ type: 'ping', msg });
+  }
+
   _renderMedals() {
     this.els.rewardsPane.innerHTML = MEDALS.map((m) => {
       const unlocked = this.profile.medals.includes(m.id);
@@ -1084,6 +1404,10 @@ class AetherDriftGame {
         if (e.code === 'KeyX' || e.code === 'KeyG') this._fireEMP();
         if (e.code === 'KeyB' || e.code === 'KeyR') this._fireHyperBeam();
         if (e.code === 'KeyT') this._fireChronoField();
+        if (e.code === 'KeyU') this._fireTeamLink();
+        if (e.code === 'KeyI') this._fireTeamDome();
+        if (e.code === 'KeyO') this._fireTeamPulse();
+        if (e.code === 'KeyY') this._sendTeamPing();
         if (e.code === 'KeyZ') this._toggleModuleInFlight('autoAim');
         if (e.code === 'KeyV') this._toggleModuleInFlight('autoMissile');
         if (e.code === 'Digit1') this._selectWeapon('twin');
@@ -1154,14 +1478,17 @@ class AetherDriftGame {
     const d = DIFFICULTIES[this.difficulty] || DIFFICULTIES.pilot;
     const sec = SECTORS[this.startSector % SECTORS.length];
     const secNum = String(this.startSector + 1).padStart(2, '0');
+    const raid = COOP_MISSIONS.find((r) => r.id === this.selectedRaidId) || COOP_MISSIONS[0];
     const modeDesc = {
-      campaign: `CAMPAIGN — Starting at ${sec.name} (fight to Sector 08).`,
+      campaign: `CAMPAIGN — Starting at ${sec.name} (fight to Sector 12).`,
+      coop:     `CO-OP SQUAD (${raid.name}) — Double Boss Raid + Team Skills [U/I/O/Y]!`,
       daily:    `DAILY CHALLENGE (${this.dailyMod.name}) — ${this.dailyMod.desc}`,
       endless:  `ENDLESS ARCADE — Starting at ${sec.name}, infinite looping sectors.`,
-      bossrush: 'BOSS RUSH — Back-to-back flagship boss fights across all 8 sectors.'
+      bossrush: 'BOSS RUSH — Back-to-back flagship boss fights across all 12 sectors.'
     };
     const launchText = {
       campaign: `LAUNCH SECTOR ${secNum}`,
+      coop:     'OPEN SQUAD LOBBY',
       daily:    'LAUNCH DAILY CHALLENGE',
       endless:  `LAUNCH ENDLESS (${secNum})`,
       bossrush: 'LAUNCH BOSS RUSH'
@@ -1301,27 +1628,39 @@ class AetherDriftGame {
   }
 
   _showMissionBriefing(idx) {
+    const isCoop = this.gameMode === 'coop';
+    const raid = COOP_MISSIONS.find((r) => r.id === this.selectedRaidId) || COOP_MISSIONS[0];
     const s = SECTORS[idx % SECTORS.length];
-    const c = CHARACTERS[s.char] || CHARACTERS.vera;
+    const c = CHARACTERS[(isCoop ? raid.char : s.char)] || CHARACTERS.vera;
     this.state = 'briefing'; this.shell.classList.remove('playing');
     this.audio.updateEngine(false, 0);
     this.tracks.stop();
     this.els.briefingAvatar.innerHTML = c.svg;
-    this.els.briefingKicker.textContent = this.gameMode === 'daily'
-      ? `DAILY CHALLENGE: ${this.dailyMod.name} // ${s.name}`
-      : `SECTOR ${s.name} // MISSION BRIEFING`;
-    this.els.briefingTitle.textContent = s.name.split('//')[1]?.trim() || s.name;
-    this.els.briefingStory.textContent = this.gameMode === 'daily' ? this.dailyMod.desc : `"${s.text}" — ${c.fullName}`;
-    this.els.briefingObj.textContent = s.objective.replace(/^OBJ:\s*/, '');
-    this.els.briefingChallenge.textContent = `${s.challenge.label} (+${s.challenge.reward} CR)`;
-    this.els.briefingBoss.textContent = s.bossName;
+    this.els.briefingKicker.textContent = isCoop
+      ? `CO-OP DOUBLE BOSS RAID // ${raid.name}`
+      : this.gameMode === 'daily'
+        ? `DAILY CHALLENGE: ${this.dailyMod.name} // ${s.name}`
+        : `SECTOR ${s.name} // MISSION BRIEFING`;
+    this.els.briefingTitle.textContent = isCoop ? raid.subtitle : (s.name.split('//')[1]?.trim() || s.name);
+    this.els.briefingStory.textContent = isCoop
+      ? `"${raid.story}" — ${c.fullName}`
+      : this.gameMode === 'daily' ? this.dailyMod.desc : `"${s.text}" — ${c.fullName}`;
+    this.els.briefingObj.textContent = (isCoop ? raid.objective : s.objective).replace(/^OBJ:\s*/, '');
+    const ch = isCoop ? raid.challenge : s.challenge;
+    this.els.briefingChallenge.textContent = `${ch.label} (+${ch.reward} CR)`;
+    this.els.briefingBoss.textContent = isCoop ? `${raid.bossA.name}  +  ${raid.bossB.name}` : s.bossName;
+    if (this.els.briefingBossLore) {
+      const dosId = isCoop ? raid.bossA.dossierId : SECTOR_BOSS_DOSSIER_IDS[idx % SECTOR_BOSS_DOSSIER_IDS.length];
+      const dos = BOSS_DOSSIERS[dosId];
+      this.els.briefingBossLore.textContent = dos ? `${dos.backstory.slice(0, 150)}... · WEAKNESS: ${dos.weakness}` : '';
+    }
 
-    if (s.choices && s.choices.length) {
+    if (!isCoop && s.choices && s.choices.length) {
       this.sectorChoice = s.choices[0].id;
       this.els.briefingChoice.classList.remove('hidden');
-      this.els.briefingChoice.innerHTML = s.choices.map((ch, i) => `
-        <button class="choice-btn ${i === 0 ? 'active' : ''}" data-choice="${ch.id}">
-          <strong>${ch.label}</strong>${ch.desc}
+      this.els.briefingChoice.innerHTML = s.choices.map((chItem, i) => `
+        <button class="choice-btn ${i === 0 ? 'active' : ''}" data-choice="${chItem.id}">
+          <strong>${chItem.label}</strong>${chItem.desc}
         </button>
       `).join('');
       this.els.briefingChoice.querySelectorAll('.choice-btn').forEach((btn) => {
@@ -1351,7 +1690,12 @@ class AetherDriftGame {
     } else if (this.sectorChoice === 'convoy') {
       this.runCredits += 400;
     }
-    if (this.gameMode === 'bossrush' && !this.bossActive) this._spawnBoss();
+    if (this.gameMode === 'coop') {
+      this._awardMedal('squad_pact');
+      this._spawnDoubleBoss();
+    } else if (this.gameMode === 'bossrush' && !this.bossActive) {
+      this._spawnBoss();
+    }
     this._startTutorial();
   }
 
@@ -1366,6 +1710,8 @@ class AetherDriftGame {
     this.els.debrief.classList.add('hidden'); this.els.introScreen.classList.add('hidden');
     this.els.helpScreen.classList.add('hidden'); this.els.flightHud.classList.remove('hidden');
     this.els.bossBanner.classList.add('hidden');
+    if (this.els.bossBanner2) this.els.bossBanner2.classList.add('hidden');
+    if (this.els.squadHud) this.els.squadHud.classList.toggle('hidden', this.gameMode !== 'coop');
 
     if (this.gameMode === 'daily' && this.dailyMod.wpn) this.activeWeapon = this.dailyMod.wpn;
 
@@ -1375,44 +1721,65 @@ class AetherDriftGame {
     this.score = 0; this.runCredits = 0; this.runXp = 0; this.kills = 0;
     this.runRings = 0; this.runAsteroids = 0; this.runEmps = 0; this.runChallengesDone = 0;
     this.combo = 1.0; this.maxCombo = 1.0; this.comboTimer = 0;
-    this.bossActive = false; this.bossEntity = null; this.hyperTime = 0; this.rapidTime = 0;
+    this.bossActive = false; this.bossEntity = null; this.bossEntity2 = null;
+    this.hyperTime = 0; this.rapidTime = 0;
+    this.teamDomeTime = 0; this.teamOverdriveTime = 0; this.linkBeamTime = 0;
+    this.linkCd = 0; this.domeCd = 0; this.pulseCd = 0;
     this.spawnTimer = 1.0; this.gateTimer = 3.2; this.hazardTimer = 3.8;
     this.lockedTarget = null;
     this.els.weapon.textContent = WEAPONS[this.activeWeapon].label;
 
-    const initialSector = (this.gameMode === 'daily' || this.gameMode === 'bossrush') ? 0 : this.startSector;
-    this.profile.lastRun = {
-      ship: this.selectedShip,
-      livery: this.profile.livery,
-      mode: this.gameMode,
-      diff: this.difficulty,
-      sector: initialSector
-    };
-    this._saveProfile();
+    const initialSector = (this.gameMode === 'daily' || this.gameMode === 'bossrush' || this.gameMode === 'coop') ? 0 : this.startSector;
+    if (this.gameMode !== 'coop') {
+      this.profile.lastRun = {
+        ship: this.selectedShip,
+        livery: this.profile.livery,
+        mode: this.gameMode,
+        diff: this.difficulty,
+        sector: initialSector
+      };
+      this._saveProfile();
+    }
     this.sectorElapsed = 0;
+    this._syncCoopStatusUI(this.coop.getStatusText());
     this._enterSector(initialSector, false, true);
   }
 
   _enterSector(idx, playWarp = true, showBriefing = true) {
     this.sectorIndex = idx; this.sectorProgress = 0;
     this.sectorKills = 0; this.sectorRings = 0; this.sectorAsteroids = 0; this.sectorEmps = 0;
+    this.sectorChronos = 0; this.sectorDeflects = 0; this.sectorCrits = 0; this.sectorLinks = 0; this.sectorSyncs = 0;
     this.challengeDone = false;
-    const s = SECTORS[idx % SECTORS.length];
+    const isCoop = this.gameMode === 'coop';
+    const raid = COOP_MISSIONS.find((r) => r.id === this.selectedRaidId) || COOP_MISSIONS[0];
+    const s = isCoop ? raid : SECTORS[idx % SECTORS.length];
     this.engine.theme.fogColor = [...s.fogColor]; this.engine.theme.keyColor = [...s.keyColor];
     this.engine.theme.rimColor = [...s.rimColor]; this.engine.theme.starColor = [...s.starColor];
     this.audio.setTrack(idx);
     this.els.sector.textContent = s.name;
     this.els.objective.textContent = this.gameMode === 'bossrush' ? 'OBJ: BOSS RUSH GAUNTLET' : s.objective;
     this._updateChallengeChip();
-    this._showComms(s.char, s.text, 6.4);
+    this._showComms(s.char, isCoop ? raid.story : s.text, 6.4);
     if (playWarp) { this.warpFlash = 1.0; this.audio.playWarp(); }
     if (showBriefing) this._showMissionBriefing(idx);
     else this.tracks.stop();
   }
 
   _updateChallengeChip() {
-    const ch = SECTORS[this.sectorIndex % SECTORS.length].challenge;
-    const cur = ch.kind === 'kills' ? this.sectorKills : ch.kind === 'rings' ? this.sectorRings : ch.kind === 'asteroids' ? this.sectorAsteroids : this.sectorEmps;
+    const isCoop = this.gameMode === 'coop';
+    const raid = COOP_MISSIONS.find((r) => r.id === this.selectedRaidId) || COOP_MISSIONS[0];
+    const ch = isCoop ? raid.challenge : SECTORS[this.sectorIndex % SECTORS.length].challenge;
+    const cur =
+      ch.kind === 'kills' ? this.sectorKills :
+      ch.kind === 'rings' ? this.sectorRings :
+      ch.kind === 'asteroids' ? this.sectorAsteroids :
+      ch.kind === 'emp' ? this.sectorEmps :
+      ch.kind === 'chrono' ? this.sectorChronos :
+      ch.kind === 'deflect' ? this.sectorDeflects :
+      ch.kind === 'crit' ? this.sectorCrits :
+      ch.kind === 'combo' ? Math.floor(this.maxCombo) :
+      ch.kind === 'link' ? this.sectorLinks :
+      ch.kind === 'sync' ? this.sectorSyncs : 0;
     if (!this.challengeDone && cur >= ch.goal) {
       this.challengeDone = true; this.runChallengesDone += 1;
       const bonus = Math.round(ch.reward * DIFFICULTIES[this.difficulty].rewardMult);
@@ -1428,11 +1795,13 @@ class AetherDriftGame {
     this.state = 'hangar'; this.shell.classList.remove('playing');
     this.els.flightHud.classList.add('hidden'); this.els.pause.classList.add('hidden');
     this.els.debrief.classList.add('hidden'); this.els.missionScreen.classList.add('hidden');
+    if (this.els.bossBanner2) this.els.bossBanner2.classList.add('hidden');
+    if (this.els.squadHud) this.els.squadHud.classList.add('hidden');
     this.els.hangar.classList.remove('hidden'); this.audio.updateEngine(false, 0);
     this.tracks.playScene('landing');
     this._syncQuickLaunch();
     this._syncSectorBest();
-    this._renderModules(); this._renderUpgrades(); this._renderLiveries(); this._renderMedals(); this._renderLeaderboard(); this._syncEclipseCard();
+    this._renderModules(); this._renderUpgrades(); this._renderLiveries(); this._renderBossDossiers(); this._renderMedals(); this._renderLeaderboard(); this._syncEclipseCard();
   }
 
   togglePause(force) {
@@ -1444,6 +1813,8 @@ class AetherDriftGame {
   _endGame(victory = false) {
     this.state = 'debrief'; this.shell.classList.remove('playing');
     this.els.flightHud.classList.add('hidden'); this.els.debrief.classList.remove('hidden');
+    if (this.els.bossBanner2) this.els.bossBanner2.classList.add('hidden');
+    if (this.els.squadHud) this.els.squadHud.classList.add('hidden');
     this.audio.updateEngine(false, 0);
     this.tracks.playScene('debrief');
     if (!victory) this.audio.playExplosion(1.6); else this.audio.playReward();
@@ -1552,6 +1923,8 @@ class AetherDriftGame {
     this.player.chronoCd = Math.max(7.0, 16.0 - lv * 2.0);
     this.chronoTime = 4.0 + lv * 0.6;
     this._spawnPopup(this.player.x, this.player.y + 2.0, this.player.z, 'CHRONO FIELD!', '#38bdf8');
+    this.sectorChronos += 1;
+    this._updateChallengeChip();
     this.audio.playEMP(); this._haptic(25);
     this._awardMedal('chrono_master');
   }
@@ -1560,7 +1933,8 @@ class AetherDriftGame {
     const wpn = WEAPONS[this.activeWeapon];
     if (this.player.fireCd > 0) return;
     const odActive = this.profile.modules.overdriveCore?.owned && this.profile.modules.overdriveCore?.active && this.combo >= 2.5;
-    this.player.fireCd = (this.rapidTime > 0 ? wpn.rate * 0.52 : wpn.rate) * (odActive ? 0.77 : 1.0);
+    const teamOd = this.teamOverdriveTime > 0 ? 0.65 : 1.0;
+    this.player.fireCd = (this.rapidTime > 0 ? wpn.rate * 0.52 : wpn.rate) * (odActive ? 0.77 : 1.0) * teamOd;
     const choiceMult = this.sectorChoice === 'overclock' ? 1.3 : 1.0;
     const dailyMult = this.gameMode === 'daily' && this.dailyMod.dmgMult ? this.dailyMod.dmgMult : 1.0;
     const dmgMult = (1 + (this.profile.upgrades.weapon || 0) * 0.15) * choiceMult * dailyMult;
@@ -1679,12 +2053,45 @@ class AetherDriftGame {
     this.bossActive = true;
     const hp = Math.round(s.bossHp * loopMult * d.enemyHp);
     const radiusMap = { turret: 4.5, carrier: 6.2, cruiser: 7.4, leviathan: 7.8, nexus: 7.2, sovereign: 9.2 };
-    this.bossEntity = { id: this.nextId++, type: s.bossType, isBoss: true, x: 0, y: 2, z: -260, targetZ: -86, phase: 0, hp, maxHp: hp, radius: radiusMap[s.bossType] || 7.0, fireCd: 1.1, spawnMinionCd: 5.0 };
+    const dossierId = SECTOR_BOSS_DOSSIER_IDS[this.sectorIndex % SECTOR_BOSS_DOSSIER_IDS.length];
+    this.bossEntity = { id: this.nextId++, type: s.bossType, isBoss: true, bossSlot: 'A', dossierId, x: 0, y: 2, z: -260, targetZ: -86, phase: 0, hp, maxHp: hp, radius: radiusMap[s.bossType] || 7.0, fireCd: 1.1, spawnMinionCd: 5.0 };
     this.enemies.push(this.bossEntity);
     this.els.bossTitle.textContent = s.bossName;
     this.els.bossBanner.classList.remove('hidden');
+    if (this.els.bossBanner2) this.els.bossBanner2.classList.add('hidden');
     this._showComms(s.bossChar, s.bossLine, 6.2);
     this.audio.playBossAlert();
+    if (this.audio.playBossSting) this.audio.playBossSting();
+    this.tracks.stop();
+  }
+
+  _spawnDoubleBoss() {
+    const raid = COOP_MISSIONS.find((r) => r.id === this.selectedRaidId) || COOP_MISSIONS[0];
+    const d = DIFFICULTIES[this.difficulty];
+    const radiusMap = { turret: 4.8, carrier: 6.4, cruiser: 7.5, leviathan: 7.8, nexus: 7.2, sovereign: 9.2 };
+    this.bossActive = true;
+    const hpA = Math.round(raid.bossA.hp * d.enemyHp);
+    const hpB = Math.round(raid.bossB.hp * d.enemyHp);
+    this.bossEntity = {
+      id: this.nextId++, type: raid.bossA.type, isBoss: true, bossSlot: 'A', lane: -12,
+      dossierId: raid.bossA.dossierId, x: -12, y: 2, z: -240, targetZ: -88, phase: 0,
+      hp: hpA, maxHp: hpA, radius: radiusMap[raid.bossA.type] || 7.0, fireCd: 1.2, spawnMinionCd: 6.5
+    };
+    this.bossEntity2 = {
+      id: this.nextId++, type: raid.bossB.type, isBoss: true, bossSlot: 'B', lane: 12,
+      dossierId: raid.bossB.dossierId, x: 12, y: 2, z: -255, targetZ: -88, phase: Math.PI,
+      hp: hpB, maxHp: hpB, radius: radiusMap[raid.bossB.type] || 7.0, fireCd: 1.5, spawnMinionCd: 7.5
+    };
+    this.enemies.push(this.bossEntity, this.bossEntity2);
+    this.els.bossTitle.textContent = `ALPHA // ${raid.bossA.name}`;
+    this.els.bossBanner.classList.remove('hidden');
+    if (this.els.bossTitle2 && this.els.bossBanner2) {
+      this.els.bossTitle2.textContent = `OMEGA // ${raid.bossB.name}`;
+      this.els.bossBanner2.classList.remove('hidden');
+    }
+    this._showComms(raid.char, `DOUBLE BOSS ALERT: ${raid.bossA.name} & ${raid.bossB.name}! Use Squad Link [U] & Aegis Dome [I]!`, 6.5);
+    this.audio.playBossAlert();
+    if (this.audio.playBossSting) this.audio.playBossSting();
     this.tracks.stop();
   }
 
@@ -1716,11 +2123,22 @@ class AetherDriftGame {
       for (const r of this.ribs) { r.z += drift * dt; if (r.z > 25) r.z -= 14 * 28; }
       const helpOpen = this.els.helpScreen && !this.els.helpScreen.classList.contains('hidden');
       const introOpen = this.els.introScreen && !this.els.introScreen.classList.contains('hidden');
+      const coopOpen = this.els.coopScreen && !this.els.coopScreen.classList.contains('hidden');
+      if (this.coop && (coopOpen || this.coop.roomCode)) {
+        this.coop.tick(dt, { callsign: this._getActivePilot()?.callsign || 'VANGUARD', x: 0, y: 0, z: 0, hullPct: 100, shieldPct: 100 }, coopOpen);
+      }
       if (helpOpen || introOpen || this.state === 'briefing') {
         this.audio.tickHangarMusic(dt, true);
       }
       return;
     }
+
+    if (this.teamDomeTime > 0) this.teamDomeTime = Math.max(0, this.teamDomeTime - dt);
+    if (this.teamOverdriveTime > 0) this.teamOverdriveTime = Math.max(0, this.teamOverdriveTime - dt);
+    if (this.linkBeamTime > 0) this.linkBeamTime = Math.max(0, this.linkBeamTime - dt);
+    this.linkCd = Math.max(0, this.linkCd - dt);
+    this.domeCd = Math.max(0, this.domeCd - dt);
+    this.pulseCd = Math.max(0, this.pulseCd - dt);
 
     const p = this.player;
     const spec = SHIP_SPECS[this.selectedShip];
@@ -1786,7 +2204,32 @@ class AetherDriftGame {
     const forwardSpeed = (p.boosting ? 118 : 66) + this.sectorIndex * 6 + this.warpFlash * 110;
     this.starZ = (this.starZ + forwardSpeed * 1.65 * dt) % 420;
     this.audio.updateEngine(true, p.boosting ? 1.0 : 0.2);
-    this.audio.tickMusic(dt, true, this.bossActive);
+    const musicMode = this.gameMode === 'coop' ? (this.bossActive ? 'doubleboss' : 'raid') : 'normal';
+    this.audio.tickMusic(dt, true, this.bossActive, musicMode);
+
+    if (this.gameMode === 'coop' && this.coop) {
+      if (this.coop.transport === 'ai') {
+        this.aiMate.x = Math.sin(this.time * 0.9) * 14 + 4;
+        this.aiMate.y = Math.cos(this.time * 1.1) * 4 + 1;
+        this.aiMate.roll = -Math.cos(this.time * 0.9) * 0.35;
+        this.aiMate.fireCd -= dt;
+        if (this.aiMate.fireCd <= 0 && this.enemies.length) {
+          this.aiMate.fireCd = 0.7;
+          const t = this.bossEntity2 || this.bossEntity || this.enemies[0];
+          const dx = t.x - this.aiMate.x, dy = t.y - this.aiMate.y, dz = t.z - this.aiMate.z, l = Math.hypot(dx, dy, dz) || 1;
+          this.bullets.push({ x: this.aiMate.x, y: this.aiMate.y, z: this.aiMate.z - 1.5, vx: (dx / l) * 235, vy: (dy / l) * 235, vz: (dz / l) * 235, dmg: 18, pierce: false, color: [0.35, 1.0, 0.75], life: 1.4, fromPeer: true });
+          if (t.isBoss) this.lastPeerBossHitAt = this.time;
+        }
+        this.coop.peer = { callsign: 'LT. WRAITH [AI]', ship: 'phantom', x: this.aiMate.x, y: this.aiMate.y, z: 0, roll: this.aiMate.roll, hullPct: 92, shieldPct: 88 };
+      }
+      this.coop.tick(dt, {
+        callsign: this._getActivePilot()?.callsign || 'VANGUARD',
+        ship: this.selectedShip,
+        x: p.x, y: p.y, z: p.z, roll: p.roll,
+        hullPct: Math.round((p.hull / p.maxHull) * 100),
+        shieldPct: Math.round((p.shield / p.maxShield) * 100)
+      }, false);
+    }
 
     let ix = this.touchState.dx + (gp?.lx || 0);
     let iy = this.touchState.dy + (gp?.ly || 0);
@@ -1909,11 +2352,28 @@ class AetherDriftGame {
         const e = this.enemies[j];
         const hitPad = b.wpnId === 'vortex' ? 2.6 : 1.5;
         if (Math.hypot(b.x - e.x, b.y - e.y, b.z - e.z) < e.radius + hitPad) {
-          const critChance = (this.profile.upgrades.crit || 0) * 0.12;
+          const baseCrit = (this.profile.upgrades.crit || 0) * 0.12;
+          const critChance = this.teamOverdriveTime > 0 ? Math.max(0.4, baseCrit * 2) : baseCrit;
           const isCrit = critChance > 0 && Math.random() < critChance;
-          const dealt = isCrit ? b.dmg * 2 : b.dmg;
+          let dealt = isCrit ? b.dmg * 2 : b.dmg;
+          if (isCrit) {
+            this.sectorCrits += 1;
+            this._spawnPopup(e.x, e.y, e.z, 'CRIT!', '#fde047');
+            this._updateChallengeChip();
+          }
+          if (e.isBoss && !b.fromPeer) {
+            this.lastLocalBossHitAt = this.time;
+            if (this.gameMode === 'coop' && this.time - this.lastPeerBossHitAt < 2.5) {
+              dealt *= 1.35;
+              this.sectorSyncs += 1;
+              this._spawnPopup(e.x, e.y + 1.8, e.z, 'SYNC +35%!', '#34d399');
+              this._updateChallengeChip();
+            }
+            if (this.gameMode === 'coop' && this.coop) {
+              this.coop.sendEvent({ type: 'boss_dmg', slot: e.bossSlot || 'A', dmg: Math.round(dealt) });
+            }
+          }
           e.hp -= dealt;
-          if (isCrit) this._spawnPopup(e.x, e.y, e.z, 'CRIT!', '#fde047');
           if (b.wpnId === 'arc') {
             for (let k = this.enemies.length - 1; k >= 0; k--) {
               if (k === j) continue;
@@ -1987,8 +2447,9 @@ class AetherDriftGame {
       const e = this.enemies[i]; e.phase += eDt * 2.2;
       if (e.isBoss) {
         if (e.z < e.targetZ) e.z += 44 * eDt;
-        const amp = e.type === 'leviathan' ? 20 : 15;
-        e.x = Math.sin(e.phase * 0.45) * amp; e.y = 2 + Math.cos(e.phase * 0.65) * 5.2;
+        const amp = e.lane !== undefined ? 8 : (e.type === 'leviathan' ? 20 : 15);
+        const cx = e.lane !== undefined ? e.lane : 0;
+        e.x = cx + Math.sin(e.phase * 0.45) * amp; e.y = 2 + Math.cos(e.phase * 0.65) * 5.2;
         if (e.hp < e.maxHp * 0.5 && Math.random() < 0.08) this._spawnExplosion(e.x + (Math.random() - 0.5) * 6, e.y + (Math.random() - 0.5) * 3, e.z + 2, [1, 0.5, 0.1], 2, 0.5);
         if (e.type === 'carrier' || e.type === 'sovereign' || e.type === 'nexus') {
           e.spawnMinionCd -= eDt;
@@ -2020,10 +2481,12 @@ class AetherDriftGame {
         const aegisReady = this.profile.modules.aegisBarrier?.owned && this.profile.modules.aegisBarrier?.active && this.aegisTimer <= 0;
         if (p.invuln > 0) {
           this.score += 150 * this.combo; this.runCredits += 15;
+          this.sectorDeflects += 1; this._updateChallengeChip();
           this._spawnPopup(eb.x, eb.y, eb.z, 'DEFLECT!', '#22d3ee');
           this._spawnExplosion(eb.x, eb.y, eb.z, [0.22, 0.92, 1], 6, 0.5);
         } else if (aegisReady) {
           this.aegisTimer = 8.0;
+          this.sectorDeflects += 1; this._updateChallengeChip();
           this.score += 200 * this.combo; this.runCredits += 20;
           this._spawnPopup(eb.x, eb.y, eb.z, 'AEGIS! +20CR', '#38bdf8');
           this._spawnExplosion(eb.x, eb.y, eb.z, [0.22, 0.92, 1], 9, 0.7);
@@ -2062,6 +2525,35 @@ class AetherDriftGame {
 
     if (e.isBoss) {
       this._awardMedal('boss_slayer'); this.hitStop = 0.08; this._haptic([80, 40, 120]);
+      if (e.dossierId) {
+        if (!this.profile.defeatedBosses) this.profile.defeatedBosses = [];
+        if (!this.profile.defeatedBosses.includes(e.dossierId)) {
+          this.profile.defeatedBosses.push(e.dossierId);
+          const dInfo = BOSS_DOSSIERS[e.dossierId];
+          if (dInfo) this._showToast('DOSSIER UNLOCKED', dInfo.codename);
+        }
+      }
+      if (this.gameMode === 'coop') {
+        const isA = e.bossSlot === 'A';
+        if (isA) { this.bossEntity = null; this.els.bossBanner.classList.add('hidden'); }
+        else { this.bossEntity2 = null; if (this.els.bossBanner2) this.els.bossBanner2.classList.add('hidden'); }
+        this._spawnExplosion(e.x, e.y, e.z, [1.0, 0.55, 0.14], 45, 2.3);
+        this.audio.playExplosion(1.8); this.screenShake = 1.0;
+        const raid = COOP_MISSIONS.find((r) => r.id === this.selectedRaidId) || COOP_MISSIONS[0];
+        this.runCredits += 500; this.score += 5000 * this.combo;
+        this._spawnPopup(e.x, e.y, e.z, '+500 CR · TWIN DOWN!', '#34d399');
+        if (!this.bossEntity && !this.bossEntity2) {
+          this.bossActive = false;
+          this.runCredits += raid.reward;
+          this.runXp += 500;
+          this._awardMedal('dual_slayer');
+          this._saveProfile();
+          this._endGame(true);
+        } else {
+          this._saveProfile();
+        }
+        return;
+      }
       if (this.sectorIndex === 7) this._awardMedal('hero_helios');
       const bossCr = 380 + this.sectorIndex * 90;
       this.score += 4500 * this.combo; this.runCredits += bossCr; this.runXp += 260;
@@ -2108,7 +2600,10 @@ class AetherDriftGame {
 
   _damagePlayer(amount) {
     const p = this.player;
-    if (p.invuln > 0) return;
+    if (p.invuln > 0 || this.teamDomeTime > 0) {
+      if (this.teamDomeTime > 0) this._spawnPopup(p.x, p.y + 1.5, p.z, 'DOME BLOCK!', '#38bdf8');
+      return;
+    }
     const delayMult = Math.max(0.32, 1 - (this.profile.upgrades.shieldBoost || 0) * 0.15);
     p.invuln = 0.45; p.shieldDelay = Math.max(1.0, 3.2 * delayMult);
     this.damageFlash = 1.0; this.screenShake = 0.7; this.combo = 1.0;
@@ -2163,6 +2658,18 @@ class AetherDriftGame {
     this.els.auto.textContent = aa && am ? 'AIM+MSL' : aa ? 'AIM' : am ? 'MSL' : 'OFF';
     this.els.auto.className = aa || am ? 'value accent-emerald tabular' : 'value tabular';
     if (this.bossActive && this.bossEntity) this.els.bossFill.style.width = `${Math.max(0, (this.bossEntity.hp / this.bossEntity.maxHp) * 100)}%`;
+    if (this.bossActive && this.bossEntity2 && this.els.bossFill2) {
+      this.els.bossFill2.style.width = `${Math.max(0, (this.bossEntity2.hp / this.bossEntity2.maxHp) * 100)}%`;
+    }
+    if (this.gameMode === 'coop' && this.els.squadHud) {
+      const peer = this.coop?.peer;
+      if (this.els.squadName) this.els.squadName.textContent = peer?.callsign || 'LT. WRAITH [AI]';
+      if (this.els.squadShieldFill) this.els.squadShieldFill.style.width = `${Math.max(0, Math.min(100, peer?.shieldPct ?? 88))}%`;
+      if (this.els.squadHullFill) this.els.squadHullFill.style.width = `${Math.max(0, Math.min(100, peer?.hullPct ?? 92))}%`;
+      if (this.els.hudLinkCd) this.els.hudLinkCd.textContent = this.linkCd > 0 ? `${Math.ceil(this.linkCd)}S` : 'READY';
+      if (this.els.hudDomeCd) this.els.hudDomeCd.textContent = this.teamDomeTime > 0 ? 'ON!' : this.domeCd > 0 ? `${Math.ceil(this.domeCd)}S` : 'READY';
+      if (this.els.hudPulseCd) this.els.hudPulseCd.textContent = this.teamOverdriveTime > 0 ? 'ON!' : this.pulseCd > 0 ? `${Math.ceil(this.pulseCd)}S` : 'READY';
+    }
   }
 
   _getShipTint() {
@@ -2209,6 +2716,12 @@ class AetherDriftGame {
     // Render Wingman AI Escort!
     if (this.profile.modules.wingman?.owned && this.profile.modules.wingman?.active) {
       eng.drawMesh('phantom', [p.x + 4.8, p.y + 0.8 + Math.sin(this.time * 3) * 0.4, p.z + 1.2], [0, 0, p.roll * 0.6], [0.68, 0.68, 0.68], [0.35, 1.0, 0.72], 0.25);
+    }
+    // Render Live Co-Op Teammate in 3D!
+    if (this.gameMode === 'coop' && this.coop?.peer) {
+      const mp = this.coop.peer;
+      const mShip = SHIP_SPECS[mp.ship]?.mesh || 'phantom';
+      eng.drawMesh(mShip, [mp.x ?? 6, mp.y ?? 1, mp.z ?? 0], [0, 0, mp.roll || 0], [0.95, 0.95, 0.95], [0.35, 1.0, 0.82], 0.34);
     }
 
     for (const e of this.enemies) {
@@ -2294,6 +2807,37 @@ class AetherDriftGame {
     ctx.moveTo(mx, my - 22); ctx.lineTo(mx, my - 10); ctx.moveTo(mx, my + 10); ctx.lineTo(mx, my + 22);
     ctx.stroke();
     ctx.fillStyle = '#eef2f6'; ctx.beginPath(); ctx.arc(mx, my, 2, 0, Math.PI * 2); ctx.fill();
+
+    // Co-Op Live Teammate Tag, Squad Link Beam & Aegis Dome!
+    if (this.gameMode === 'coop' && this.coop?.peer) {
+      const pA = this.engine.projectToScreen([this.player.x, this.player.y, this.player.z]);
+      const pB = this.engine.projectToScreen([this.coop.peer.x ?? 6, this.coop.peer.y ?? 1, this.coop.peer.z ?? 0]);
+      if (pB.visible) {
+        ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#34d399';
+        ctx.fillText(this.coop.peer.callsign || 'SQUAD', pB.x, pB.y - 26);
+        ctx.textAlign = 'start';
+      }
+      if (this.linkBeamTime > 0 && pA.visible && pB.visible) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(34, 211, 238, ${Math.min(1, this.linkBeamTime)})`;
+        ctx.lineWidth = 10 + Math.sin(this.time * 40) * 4;
+        ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+        ctx.restore();
+      }
+      if (this.teamDomeTime > 0 && pA.visible) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.55 + Math.sin(this.time * 12) * 0.2})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(pA.x, pA.y, 44, 0, Math.PI * 2); ctx.stroke();
+        if (pB.visible) { ctx.beginPath(); ctx.arc(pB.x, pB.y, 40, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+      }
+    }
 
     // Subtle floating arrow pointing toward the next unpassed Warp Ring
     const nextGate = this.gates.find((g) => !g.passed && g.z < -8);

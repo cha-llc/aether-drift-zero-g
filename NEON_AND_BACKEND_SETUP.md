@@ -7,6 +7,7 @@ Your game now includes:
    - `GET /api/health` — Checks live Neon database connectivity (`local-fallback` when unconfigured, `neon-connected` once linked).
    - `GET/POST /api/leaderboard` — Global Top Sorties leaderboard stored in Neon PostgreSQL (auto-creates table on first call).
    - `GET/POST /api/profile` — Optional cloud save backup keyed by pilot callsign.
+   - `GET/POST /api/coop` — Live Co-Op Squad room directory, presence heartbeats, and shared Double Boss Raid state relay (`coop_rooms` table).
 
 ## Connect Your Free Neon Account in 2 Minutes
 
