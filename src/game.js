@@ -23,10 +23,12 @@ const SHIP_SPECS = {
 };
 
 const WEAPONS = {
-  twin:   { id: 'twin',   key: '1', label: 'TWIN', name: 'TWIN PLASMA',  rate: 0.11, dmg: 16, spd: 240, color: [0.22, 0.92, 1.0], pierce: false },
-  spread: { id: 'spread', key: '2', label: 'FLAK', name: 'SCATTER FLAK', rate: 0.17, dmg: 14, spd: 225, color: [1.0, 0.65, 0.16], pierce: false },
-  rail:   { id: 'rail',   key: '3', label: 'RAIL', name: 'RAIL-LANCE',   rate: 0.22, dmg: 38, spd: 330, color: [0.35, 1.0, 0.85], pierce: true },
-  nova:   { id: 'nova',   key: '4', label: 'NOVA', name: 'NOVA BURST',   rate: 0.14, dmg: 26, spd: 280, color: [1.0, 0.82, 0.20], pierce: true }
+  twin:   { id: 'twin',   key: '1', label: 'TWIN',   name: 'TWIN PLASMA',   rate: 0.11, dmg: 16, spd: 240, color: [0.22, 0.92, 1.0], pierce: false },
+  spread: { id: 'spread', key: '2', label: 'FLAK',   name: 'SCATTER FLAK',  rate: 0.17, dmg: 14, spd: 225, color: [1.0, 0.65, 0.16], pierce: false },
+  rail:   { id: 'rail',   key: '3', label: 'RAIL',   name: 'RAIL-LANCE',    rate: 0.22, dmg: 38, spd: 330, color: [0.35, 1.0, 0.85], pierce: true },
+  nova:   { id: 'nova',   key: '4', label: 'NOVA',   name: 'NOVA BURST',    rate: 0.14, dmg: 26, spd: 280, color: [1.0, 0.82, 0.20], pierce: true },
+  arc:    { id: 'arc',    key: '5', label: 'ARC',    name: 'ARC COIL',      rate: 0.15, dmg: 20, spd: 265, color: [0.38, 0.82, 1.0], pierce: false },
+  vortex: { id: 'vortex', key: '6', label: 'VORTEX', name: 'PLASMA VORTEX', rate: 0.30, dmg: 48, spd: 205, color: [0.78, 0.36, 1.0], pierce: true }
 };
 
 const MODULES = [
@@ -35,22 +37,24 @@ const MODULES = [
   { key: 'wingman',       name: 'WRAITH WINGMAN ESCORT',     desc: 'Lt. Kael Torres flies beside you in 3D firing support plasma bolts.',        cost: 800 },
   { key: 'magnetMod',     name: 'MAGNETIC SALVAGE DRONE',    desc: 'Pulls 3D power-ups from long range & grants +25% Salvage Credits.',          cost: 500 },
   { key: 'aegisBarrier',  name: 'AEGIS REFLECTOR SHIELD',    desc: 'Auto-deflects 1 incoming enemy shot every 8s and awards +20 CR.',            cost: 900 },
+  { key: 'novaShield',    name: 'SHIELD NOVA BURST',         desc: 'When shields break, unleashes a shockwave clearing nearby shots & foes.',    cost: 850 },
   { key: 'overdriveCore', name: 'COMBO OVERDRIVE CORE',      desc: 'Doubles combo timer & grants +30% fire rate at x2.5+ combo.',                cost: 650 }
 ];
 
 const UPGRADE_DEFS = [
-  { key: 'weapon',     name: 'PLASMA OVERCLOCK',  desc: '+15% Primary Weapon Damage',      baseCost: 300, max: 5 },
-  { key: 'crit',       name: 'TARGETING OPTICS',  desc: '+12% Crit Chance (2x DMG)',       baseCost: 320, max: 5 },
-  { key: 'shield',     name: 'ENERGY SHIELD GEN', desc: '+25 Max Shield & faster regen',   baseCost: 280, max: 5 },
-  { key: 'hull',       name: 'TITANIUM PLATING',  desc: '+20 Max Hull Integrity',          baseCost: 260, max: 5 },
-  { key: 'nanites',    name: 'AUTO-REPAIR NANITES',desc: 'Slowly regenerates Hull in flight',baseCost: 360, max: 4 },
-  { key: 'boost',      name: 'AFTERBURNER CORE',  desc: '+20% Boost Recharge Rate',        baseCost: 250, max: 5 },
-  { key: 'missile',    name: 'SALVO RACK',        desc: '-0.5s Homing Cooldown',           baseCost: 350, max: 5 },
-  { key: 'missileCap', name: 'MISSILE CAPACITY',  desc: '+1 Homing Missile per Salvo',     baseCost: 420, max: 4 },
-  { key: 'emp',        name: 'EMP CAPACITOR',     desc: '-1.5s EMP Shockwave Cooldown',    baseCost: 380, max: 4 },
-  { key: 'overcharge', name: 'HYPER REACTOR',     desc: '+25% Hyper-Beam charge rate',     baseCost: 340, max: 4 },
-  { key: 'roll',       name: 'PHASE CAPACITOR',   desc: '-0.35s Barrel Roll Cooldown',     baseCost: 280, max: 5 },
-  { key: 'salvage',    name: 'SALVAGE SCAVENGER', desc: '+15% Salvage Credits per sortie', baseCost: 290, max: 5 }
+  { key: 'weapon',      name: 'PLASMA OVERCLOCK',  desc: '+15% Primary Weapon Damage',             baseCost: 300, max: 5 },
+  { key: 'crit',        name: 'TARGETING OPTICS',  desc: '+12% Crit Chance (2x DMG)',              baseCost: 320, max: 5 },
+  { key: 'shield',      name: 'ENERGY SHIELD GEN', desc: '+25 Max Shield & faster regen',          baseCost: 280, max: 5 },
+  { key: 'shieldBoost', name: 'SHIELD BOOSTER',    desc: '-15% recharge delay & +20% regen speed', baseCost: 310, max: 5 },
+  { key: 'hull',        name: 'TITANIUM PLATING',  desc: '+20 Max Hull Integrity',                 baseCost: 260, max: 5 },
+  { key: 'nanites',     name: 'AUTO-REPAIR NANITES',desc: 'Slowly regenerates Hull in flight',     baseCost: 360, max: 4 },
+  { key: 'boost',       name: 'AFTERBURNER CORE',  desc: '+20% Boost Recharge Rate',               baseCost: 250, max: 5 },
+  { key: 'missile',     name: 'SALVO RACK',        desc: '-0.5s Homing Cooldown',                  baseCost: 350, max: 5 },
+  { key: 'missileCap',  name: 'MISSILE CAPACITY',  desc: '+1 Homing Missile per Salvo',            baseCost: 420, max: 4 },
+  { key: 'emp',         name: 'EMP CAPACITOR',     desc: '-1.5s EMP Shockwave Cooldown',           baseCost: 380, max: 4 },
+  { key: 'overcharge',  name: 'HYPER REACTOR',     desc: '+25% Hyper-Beam charge rate',            baseCost: 340, max: 4 },
+  { key: 'roll',        name: 'PHASE CAPACITOR',   desc: '-0.35s Barrel Roll Cooldown',            baseCost: 280, max: 5 },
+  { key: 'salvage',     name: 'SALVAGE SCAVENGER', desc: '+15% Salvage Credits per sortie',        baseCost: 290, max: 5 }
 ];
 
 const LIVERIES = [
@@ -327,10 +331,11 @@ class AetherDriftGame {
         wingman:       { owned: false, active: true },
         magnetMod:     { owned: false, active: true },
         aegisBarrier:  { owned: false, active: true },
+        novaShield:    { owned: false, active: true },
         overdriveCore: { owned: false, active: true }
       },
       settings: { autoFire: false, gfx: 'high', haptics: true, sens: 1.0 },
-      upgrades: { weapon: 0, crit: 0, shield: 0, hull: 0, nanites: 0, boost: 0, missile: 0, missileCap: 0, emp: 0, overcharge: 0, roll: 0, salvage: 0 },
+      upgrades: { weapon: 0, crit: 0, shield: 0, shieldBoost: 0, hull: 0, nanites: 0, boost: 0, missile: 0, missileCap: 0, emp: 0, overcharge: 0, roll: 0, salvage: 0 },
       scores: []
     };
   }
@@ -1037,6 +1042,8 @@ class AetherDriftGame {
         if (e.code === 'Digit2') this._selectWeapon('spread');
         if (e.code === 'Digit3') this._selectWeapon('rail');
         if (e.code === 'Digit4') this._selectWeapon('nova');
+        if (e.code === 'Digit5') this._selectWeapon('arc');
+        if (e.code === 'Digit6') this._selectWeapon('vortex');
       }
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -1505,13 +1512,15 @@ class AetherDriftGame {
       this.bullets.push({
         x: this.player.x + ox, y: this.player.y + oy, z: this.player.z - 1.6,
         vx: (dx / len) * wpn.spd, vy: (dy / len) * wpn.spd, vz: (dz / len) * wpn.spd,
-        dmg: wpn.dmg * dmgMult, pierce: wpn.pierce, color: wpn.color, life: 1.5
+        dmg: wpn.dmg * dmgMult, pierce: wpn.pierce, color: wpn.color, life: 1.5, wpnId: wpn.id
       });
     };
 
     if (wpn.id === 'twin') { spawnBolt(-1.7, -0.1); spawnBolt(1.7, -0.1); this.audio.playLaser(1 + Math.random() * 0.08); }
     else if (wpn.id === 'spread') { spawnBolt(-1.2, 0, -5); spawnBolt(0, 0.2, 0); spawnBolt(1.2, 0, 5); this.audio.playLaser(0.76); }
     else if (wpn.id === 'nova') { spawnBolt(-1.0, 0, -1.8); spawnBolt(1.0, 0, 1.8); this.audio.playNova(); }
+    else if (wpn.id === 'arc') { spawnBolt(-1.5, 0.1, -0.6); spawnBolt(1.5, 0.1, 0.6); this.audio.playLaser(1.38); }
+    else if (wpn.id === 'vortex') { spawnBolt(0, 0, 0); this.audio.playNova(); }
     else { spawnBolt(0, 0, 0); this.audio.playRailgun(); }
   }
 
@@ -1648,7 +1657,10 @@ class AetherDriftGame {
 
     // Shield regen & Nanite Hull auto-repair
     if (p.shieldDelay > 0) p.shieldDelay -= dt;
-    else p.shield = Math.min(p.maxShield, p.shield + (8 + (this.profile.upgrades.shield || 0) * 3) * dt);
+    else {
+      const regenMult = 1 + (this.profile.upgrades.shieldBoost || 0) * 0.2;
+      p.shield = Math.min(p.maxShield, p.shield + (8 + (this.profile.upgrades.shield || 0) * 3) * regenMult * dt);
+    }
     if (this.profile.upgrades.nanites > 0 && p.hull < p.maxHull) {
       p.hull = Math.min(p.maxHull, p.hull + this.profile.upgrades.nanites * 1.4 * dt);
     }
@@ -1801,15 +1813,41 @@ class AetherDriftGame {
       let remove = b.life <= 0 || b.z < -340;
       for (let j = this.enemies.length - 1; j >= 0 && !remove; j--) {
         const e = this.enemies[j];
-        if (Math.hypot(b.x - e.x, b.y - e.y, b.z - e.z) < e.radius + 1.5) {
+        const hitPad = b.wpnId === 'vortex' ? 2.6 : 1.5;
+        if (Math.hypot(b.x - e.x, b.y - e.y, b.z - e.z) < e.radius + hitPad) {
           const critChance = (this.profile.upgrades.crit || 0) * 0.12;
           const isCrit = critChance > 0 && Math.random() < critChance;
-          e.hp -= isCrit ? b.dmg * 2 : b.dmg;
+          const dealt = isCrit ? b.dmg * 2 : b.dmg;
+          e.hp -= dealt;
           if (isCrit) this._spawnPopup(e.x, e.y, e.z, 'CRIT!', '#fde047');
+          if (b.wpnId === 'arc') {
+            for (let k = this.enemies.length - 1; k >= 0; k--) {
+              if (k === j) continue;
+              const o = this.enemies[k];
+              if (Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z) < 18) {
+                o.hp -= dealt * 0.5;
+                this._spawnPopup(o.x, o.y, o.z, 'ARC!', '#60d5ff');
+                this._spawnExplosion(o.x, o.y, o.z, [0.38, 0.82, 1.0], 5, 0.55);
+                if (o.hp <= 0) this._destroyEnemy(k);
+                break;
+              }
+            }
+          } else if (b.wpnId === 'vortex') {
+            this._spawnPopup(e.x, e.y, e.z, 'VORTEX!', '#d946ef');
+            for (let k = this.enemies.length - 1; k >= 0; k--) {
+              if (k === j) continue;
+              const o = this.enemies[k];
+              if (Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z) < 12) {
+                o.hp -= dealt * 0.45;
+                this._spawnExplosion(o.x, o.y, o.z, [0.78, 0.36, 1.0], 5, 0.6);
+                if (o.hp <= 0) this._destroyEnemy(k);
+              }
+            }
+          }
           this.hitFlash = 1.0; p.hyper = Math.min(100, p.hyper + 2.8 * hyperGain);
-          this._spawnExplosion(b.x, b.y, b.z, [1.0, 0.72, 0.24], 4, 0.45);
+          this._spawnExplosion(b.x, b.y, b.z, b.wpnId === 'vortex' ? [0.78, 0.36, 1.0] : [1.0, 0.72, 0.24], 4, 0.45);
           if (!b.pierce) remove = true;
-          if (e.hp <= 0) this._destroyEnemy(j);
+          if (e.hp <= 0 && this.enemies.includes(e)) this._destroyEnemy(this.enemies.indexOf(e));
         }
       }
       for (let k = this.hazards.length - 1; k >= 0 && !remove; k--) {
@@ -1969,11 +2007,29 @@ class AetherDriftGame {
   _damagePlayer(amount) {
     const p = this.player;
     if (p.invuln > 0) return;
-    p.invuln = 0.45; p.shieldDelay = 3.2;
+    const delayMult = Math.max(0.32, 1 - (this.profile.upgrades.shieldBoost || 0) * 0.15);
+    p.invuln = 0.45; p.shieldDelay = Math.max(1.0, 3.2 * delayMult);
     this.damageFlash = 1.0; this.screenShake = 0.7; this.combo = 1.0;
+    const hadShield = p.shield > 0;
     if (p.shield > 0) {
       const absorbed = Math.min(p.shield, amount);
       p.shield -= absorbed; amount -= absorbed;
+    }
+    if (hadShield && p.shield <= 0 && this.profile.modules.novaShield?.owned && this.profile.modules.novaShield?.active) {
+      this._spawnPopup(p.x, p.y + 1.8, p.z, 'SHIELD NOVA!', '#38bdf8');
+      this.empFlash = 0.65;
+      this.shockwaves.push({ x: p.x, y: p.y, z: p.z, r: 2, life: 0.55 });
+      for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
+        const eb = this.enemyBullets[i];
+        if (Math.hypot(eb.x - p.x, eb.y - p.y, eb.z - p.z) < 28) this.enemyBullets.splice(i, 1);
+      }
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        if (Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < 32) {
+          e.hp -= 45;
+          if (e.hp <= 0) this._destroyEnemy(i);
+        }
+      }
     }
     p.hull = Math.max(0, p.hull - amount);
     this.audio.playShieldHit(); this._haptic(45);
