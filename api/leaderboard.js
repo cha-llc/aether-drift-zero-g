@@ -1,38 +1,97 @@
-const { ensureSchema, getDatabaseUrl, neonQuery } = require('./_neon');
+const {
+  ALLOWED_DIFFS,
+  ALLOWED_MODES,
+  ALLOWED_SHIPS,
+  applySecurityHeaders,
+  checkRateLimit,
+  dbQuery,
+  ensureSchema,
+  getBearerToken,
+  getClientIp,
+  hashToken,
+  isDbConfigured,
+  isOriginAllowed,
+  parseJsonBody,
+  sanitizeCallsign,
+  sendError
+} = require('./_neon');
 
 module.exports = async function handler(req, res) {
-  if (!getDatabaseUrl()) {
+  applySecurityHeaders(req, res);
+  if (req.method === 'OPTIONS') return res.status(204).end?.() || res.status(204).json({});
+  if (!isOriginAllowed(req)) return sendError(res, 403, 'Origin not allowed');
+
+  let configured = false;
+  try {
+    configured = isDbConfigured();
+  } catch (err) {
+    console.error('[leaderboard] config error:', err.message);
+    return sendError(res, 503, 'Database configuration error');
+  }
+  if (!configured) {
     return res.status(200).json({ ok: true, mode: 'local', scores: [] });
   }
+
   try {
     await ensureSchema();
+    const ip = getClientIp(req);
+
     if (req.method === 'GET') {
-      const { rows } = await neonQuery(
-        `SELECT callsign, ship, diff, mode, sector, score, created_at
+      if (!checkRateLimit(`lb_get:${ip}`, 60)) return sendError(res, 429, 'Rate limit exceeded');
+      const { rows } = await dbQuery(
+        `SELECT callsign, ship, diff, mode, sector, score, verified_pilot, created_at
          FROM leaderboard
-         ORDER BY score DESC
+         ORDER BY score DESC, created_at ASC
          LIMIT 10`
       );
       return res.status(200).json({ ok: true, mode: 'neon', scores: rows });
     }
-    if (req.method === 'POST') {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-      const callsign = String(body.callsign || 'VANGUARD').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 14) || 'VANGUARD';
-      const ship = String(body.ship || 'VX-09 KESTREL').slice(0, 28);
-      const diff = String(body.diff || 'pilot').slice(0, 12);
-      const mode = String(body.mode || 'campaign').slice(0, 12);
-      const sector = Math.max(1, Math.min(12, Math.floor(Number(body.sector) || 1)));
-      const score = Math.max(0, Math.min(50000000, Math.floor(Number(body.score) || 0)));
-      if (score <= 0) return res.status(400).json({ ok: false, error: 'Score must be positive' });
 
-      await neonQuery(
-        `INSERT INTO leaderboard (callsign, ship, diff, mode, sector, score) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [callsign, ship, diff, mode, sector, score]
+    if (req.method === 'POST') {
+      if (!checkRateLimit(`lb_post:${ip}`, 12)) return sendError(res, 429, 'Too many score submissions');
+      const parsed = parseJsonBody(req);
+      if (!parsed.ok) return sendError(res, parsed.status, parsed.error);
+      const body = parsed.value;
+
+      let callsign = sanitizeCallsign(body.callsign || 'VANGUARD') || 'VANGUARD';
+      const ship = ALLOWED_SHIPS.has(body.ship) ? body.ship : null;
+      const diff = ALLOWED_DIFFS.has(body.diff) ? body.diff : null;
+      const mode = ALLOWED_MODES.has(body.mode) ? body.mode : null;
+      const sector = Math.floor(Number(body.sector));
+      const score = Math.floor(Number(body.score));
+
+      if (!ship) return sendError(res, 400, 'Invalid spacecraft');
+      if (!diff) return sendError(res, 400, 'Invalid difficulty');
+      if (!mode) return sendError(res, 400, 'Invalid mode');
+      if (!Number.isInteger(sector) || sector < 1 || sector > 12) return sendError(res, 400, 'Invalid sector (1-12)');
+      if (!Number.isInteger(score) || score <= 0 || score > 50000000) return sendError(res, 400, 'Invalid score range');
+
+      // Optional session verification links score to authenticated pilot callsign
+      let verifiedPilot = false;
+      const token = getBearerToken(req);
+      if (token) {
+        const th = hashToken(token);
+        const { rows: sRows } = await dbQuery(
+          `SELECT callsign FROM pilot_sessions WHERE token_hash = $1 AND expires_at > NOW() LIMIT 1`,
+          [th]
+        );
+        if (sRows.length) {
+          callsign = sRows[0].callsign;
+          verifiedPilot = true;
+        }
+      }
+
+      await dbQuery(
+        `INSERT INTO leaderboard (callsign, ship, diff, mode, sector, score, verified_pilot)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [callsign, ship, diff, mode, sector, score, verifiedPilot]
       );
-      return res.status(201).json({ ok: true, mode: 'neon' });
+      return res.status(201).json({ ok: true, mode: 'neon', verifiedPilot });
     }
-    return res.status(405).json({ ok: false, error: 'Method not allowed' });
+
+    return sendError(res, 405, 'Method not allowed');
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
+    console.error('[leaderboard] error:', err.message);
+    return sendError(res, 500, 'Internal server error');
   }
 };

@@ -1,26 +1,28 @@
-# Backend & Neon Free Tier Setup (Aether Drift: Zero-G)
+# Dedicated Independent Neon Backend Setup (Aether Drift: Zero-G v6.0)
 
-Your game now includes:
-1. **GitHub Actions CI (`.github/workflows/ci.yml`)** — Automatically syntax-checks all client/API JavaScript, validates `manifest.webmanifest`, `vercel.json`, `twa-manifest.json`, `assetlinks.json`, and verifies every Service Worker asset on every push to `main`.
-2. **Vercel Edge Hardening (`vercel.json`)** — Enforces `HSTS`, `X-Frame-Options`, `X-Content-Type-Options`, `Permissions-Policy`, immutable caching for `/audio/*` and `/icons/*`, and `no-store` for `/api/*`.
-3. **Zero-Dependency Vercel Serverless + Neon PostgreSQL API (`/api/`)**:
-   - `GET /api/health` — Checks live Neon database connectivity (`local-fallback` when unconfigured, `neon-connected` once linked).
-   - `GET/POST /api/leaderboard` — Global Top Sorties leaderboard stored in Neon PostgreSQL (auto-creates table on first call).
-   - `GET/POST /api/profile` — Optional cloud save backup keyed by pilot callsign.
-   - `GET/POST /api/coop` — Live Co-Op Squad room directory, presence heartbeats, and shared Double Boss Raid state relay (`coop_rooms` table).
+> **Isolation requirement:** Aether Drift: Zero-G MUST use its own dedicated Neon PostgreSQL project. Do **not** use Supabase and do **not** share a database, role, or credentials with EmpireOS, CHA Insurance Agency LLC, or its website.
 
-## Connect Your Free Neon Account in 2 Minutes
+## Architecture
 
-1. Sign up / log in at **https://neon.tech** (Free Tier: 0.5 GB storage, autoscaling, zero cost) and create a project (e.g. `aether-drift`).
-2. Copy your **Connection String** (`postgresql://user:pass@ep-xxxx.us-east-2.aws.neon.tech/neondb?sslmode=require`).
-   - *Alternative:* In your **Vercel Dashboard → Project → Integrations → Browse Marketplace**, install the official **Neon** integration — it sets `DATABASE_URL` automatically!
-3. In **Vercel Dashboard → Project → Settings → Environment Variables**, add:
-   - Name: `DATABASE_URL`
-   - Value: *(your Neon connection string)*
-   - Environments: Production, Preview, Development
-4. Trigger a redeploy in Vercel (or push any commit).
-5. Visit `https://aetherdriftzero.vercel.app/api/health` — it will return:
-   ```json
-   { "ok": true, "service": "aether-drift-zero-g", "db": "neon-connected" }
-   ```
-   The `leaderboard` and `pilot_profiles` tables are created automatically on the first request.
+- **Public static output (`dist/`):** Built by `node scripts/build.mjs` (`vercel.json` sets `"outputDirectory": "dist"`). Only client files (`index.html`, `privacy.html`, `manifest.webmanifest`, `sw.js`, `src/`, `icons/`, `audio/`, `.well-known/`) are deployed as static assets. Server files (`api/`, `db/`, `scripts/`, `tests/`) and docs (`*.md`) are never served publicly.
+- **Vercel Serverless API (`/api/*`):**
+  - `GET /api/health` — Reports `service`, `version`, `isolation: "dedicated-independent"`, and `db` (`unconfigured` | `neon-connected` | `neon-error` | `config-error`). Returns HTTP `503` on database/configuration errors.
+  - `GET / POST /api/leaderboard` — Validated global Top 10 leaderboard (strict ship/difficulty/mode allowlists, sector `1–12`, score `1–50,000,000`, rate limits, optional Bearer session verification).
+  - `GET / POST /api/profile` — Authenticated cloud pilot saves (`register`, `login`, `logout`, `save`). Passwords/PINs use per-user salted `scrypt`; session tokens are opaque SHA-256-hashed Bearer tokens; saves enforce ownership and optimistic concurrency (`profile_version`).
+  - `GET / POST /api/coop` — Live Co-Op Double Boss Raid rooms (`host`, `join`, `signal`, `sync`, `leave`). Issues per-member Bearer tokens (`host`/`guest`), prevents room hijacking/collisions (`401`/`409`), relays WebRTC SDP signaling only to members, persists atomic `boss_state` and monotonic `coop_events.seq`, and cleans up expired rooms (15-min TTL).
+- **Security headers (`vercel.json`):** Enforces `Content-Security-Policy`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `no-store` on `/api/*`, and strict CORS allowlist in `api/_neon.js`.
+
+## Activate the Dedicated Neon Database
+
+1. Create a **brand-new** project in [Neon Console](https://console.neon.tech) (e.g., `aether-drift-zero-g`, Free Tier).
+2. Open the Neon SQL Editor (or run `psql "$DATABASE_URL_UNPOOLED" -f db/migrations/001_init.sql`) and execute [`db/migrations/001_init.sql`](./db/migrations/001_init.sql).
+   - *(The API also runs idempotent `CREATE TABLE IF NOT EXISTS` on first connection, but applying the migration explicitly also creates all performance indexes.)*
+3. Copy the pooled connection string (`postgresql://...neon.tech/neondb?sslmode=require`).
+4. In **Vercel Dashboard → Aether Drift Project → Settings → Environment Variables**, add:
+   - `DATABASE_URL` = *(your dedicated Neon connection string)* — apply to **Production** and **Preview**.
+   - Optional: `ALLOWED_ORIGINS` = comma-separated custom domains (defaults allow `aetherdriftzero.vercel.app`, `aether-drift*.vercel.app`, `localhost`, `127.0.0.1`).
+5. Redeploy in Vercel.
+6. Verify live connectivity:
+   - `curl -sS https://aetherdriftzero.vercel.app/api/health` should return `"ok": true, "db": "neon-connected"`.
+   - `curl -sI https://aetherdriftzero.vercel.app/api/health.js` should return `HTTP 404` (source never exposed).
+   - Never commit `.env` files or real credentials; see `.env.example` for variable names.

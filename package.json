@@ -1,0 +1,14 @@
+{
+  "name": "aether-drift-zero-g",
+  "version": "6.0.0",
+  "private": true,
+  "description": "Aether Drift: Zero-G — 3D WebGL Orbital Combat PWA with Dedicated Neon Serverless Backend",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "python3 tests/e2e/game.e2e.py"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2"
+  }
+}
