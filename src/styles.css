@@ -92,7 +92,7 @@ html, body {
 .reward-toast strong { font-family: var(--font-mono); font-size: 13px; color: var(--text); letter-spacing: 0.06em; }
 #reward-sub { font-size: 11px; color: var(--cyan); }
 
-.boss-banner { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: min(410px, 38vw); text-align: center; }
+.boss-banner { position: absolute; top: max(56px, calc(env(safe-area-inset-top) + 52px)); left: 50%; transform: translateX(-50%); width: min(370px, 36vw); text-align: center; z-index: 15; }
 .boss-title { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; color: var(--crimson); margin-bottom: 5px; font-weight: 700; }
 
 .hud-bottom-left { position: absolute; bottom: 20px; left: 22px; width: 272px; display: flex; flex-direction: column; gap: 8px; }
@@ -715,7 +715,7 @@ kbd { font-family: var(--font-mono); font-size: 10px; color: var(--text); backgr
 }
 
 .boss-banner-2 {
-  top: calc(max(52px, env(safe-area-inset-top) + 46px) + 44px) !important;
+  top: calc(max(56px, calc(env(safe-area-inset-top) + 52px)) + 40px) !important;
 }
 .boss-lore-mini {
   margin-top: 6px;

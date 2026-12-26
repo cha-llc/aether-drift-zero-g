@@ -1141,6 +1141,9 @@ class AetherDriftGame {
 
   _renderCoopRooms(rooms = []) {
     if (!this.els.coopRooms) return;
+    const sig = rooms.map((r) => `${r.code}:${r.host_callsign || ''}:${r.raid_id || r.raidId || ''}:${r.source || ''}`).join('|');
+    if (this._lastRoomsSig === sig) return;
+    this._lastRoomsSig = sig;
     if (!rooms.length) {
       this.els.coopRooms.innerHTML = '<div class="coop-empty">No open rooms right now. Click HOST ROOM (open a 2nd tab to test live!) or use Direct P2P Squad Codes below.</div>';
       return;
@@ -1227,17 +1230,17 @@ class AetherDriftGame {
           if (idx >= 0) this._destroyEnemy(idx);
         }
       }
-    } else if (ev.type === 'team_link') {
+    } else if (ev.type === 'team_link' && this.state === 'playing') {
       this.linkBeamTime = 1.25;
       this.player.hyper = Math.min(100, this.player.hyper + 15);
       this._spawnPopup(this.player.x, this.player.y + 2, this.player.z, 'SQUAD LINK!', '#22d3ee');
       this.audio.playLinkBeam();
-    } else if (ev.type === 'team_dome') {
+    } else if (ev.type === 'team_dome' && this.state === 'playing') {
       this.teamDomeTime = 3.2;
       this.player.shield = Math.min(this.player.maxShield, this.player.shield + this.player.maxShield * 0.5);
       this._spawnPopup(this.player.x, this.player.y + 2, this.player.z, 'AEGIS DOME!', '#38bdf8');
       this.audio.playTeamShield();
-    } else if (ev.type === 'team_pulse') {
+    } else if (ev.type === 'team_pulse' && this.state === 'playing') {
       this.teamOverdriveTime = 5.0;
       this.player.hull = Math.min(this.player.maxHull, this.player.hull + this.player.maxHull * 0.35);
       this._spawnPopup(this.player.x, this.player.y + 2, this.player.z, 'SQUAD PULSE!', '#34d399');
@@ -1495,6 +1498,8 @@ class AetherDriftGame {
     };
     this.els.modeInfo.innerHTML = `<span>${modeDesc[this.gameMode] || modeDesc.campaign}</span><span class="mi-diff">${d.label}: ${d.enemyHp}x HP · ${d.enemySpd}x SPD · ${d.rewardMult}x REWARDS</span>`;
     if (this.els.btnLaunch) this.els.btnLaunch.textContent = launchText[this.gameMode] || 'LAUNCH SORTIE';
+    const btnLobby = document.getElementById('btn-coop-lobby');
+    if (btnLobby) btnLobby.classList.toggle('hidden', this.gameMode === 'coop');
     if (this.els.sectorSelect) {
       this.els.sectorSelect.value = String(this.startSector);
       this.els.sectorSelect.disabled = this.gameMode === 'daily' || this.gameMode === 'bossrush';
@@ -1652,7 +1657,13 @@ class AetherDriftGame {
     if (this.els.briefingBossLore) {
       const dosId = isCoop ? raid.bossA.dossierId : SECTOR_BOSS_DOSSIER_IDS[idx % SECTOR_BOSS_DOSSIER_IDS.length];
       const dos = BOSS_DOSSIERS[dosId];
-      this.els.briefingBossLore.textContent = dos ? `${dos.backstory.slice(0, 150)}... · WEAKNESS: ${dos.weakness}` : '';
+      if (dos) {
+        const raw = dos.backstory;
+        const cut = raw.length > 165 ? raw.slice(0, raw.lastIndexOf(' ', 165)).replace(/[.,;:\s]+$/, '') + '…' : raw;
+        this.els.briefingBossLore.textContent = `${cut} · WEAKNESS: ${dos.weakness}`;
+      } else {
+        this.els.briefingBossLore.textContent = '';
+      }
     }
 
     if (!isCoop && s.choices && s.choices.length) {
@@ -1849,11 +1860,18 @@ class AetherDriftGame {
 
     const grade = victory || finalScore >= 18000 ? 'S' : finalScore >= 9000 ? 'A' : finalScore >= 3500 ? 'B' : 'C';
     this.els.debriefGrade.textContent = grade;
-    this.els.debriefKicker.textContent = victory ? 'OPERATION: HELIOS BREACH // VICTORY' : 'HULL CRITICAL // TELEMETRY LOGGED';
-    this.els.debriefTitle.textContent = victory ? 'HELIOS RING SECURED' : 'SORTIE TERMINATED';
-    this.els.debriefStory.textContent = victory
-      ? 'Commander Vera: "Incredible flying! Check AUTO TOOLS, Upgrades & your new Medals!"'
-      : 'Dr. Soren: "Emergency warp saved your ship! Spend your Salvage Credits on Auto-Aim, Missiles & Shields!"';
+    const isCoopWin = victory && this.gameMode === 'coop';
+    this.els.debriefKicker.textContent = isCoopWin
+      ? 'DOUBLE BOSS RAID // VICTORY'
+      : victory ? 'OPERATION: HELIOS BREACH // VICTORY' : 'HULL CRITICAL // TELEMETRY LOGGED';
+    this.els.debriefTitle.textContent = isCoopWin
+      ? 'TWIN BOSSES ELIMINATED'
+      : victory ? 'HELIOS RING SECURED' : 'SORTIE TERMINATED';
+    this.els.debriefStory.textContent = isCoopWin
+      ? 'Commander Vera: "Phenomenal squadron synergy! Twin Breaker reward and boss dossiers logged!"'
+      : victory
+        ? 'Commander Vera: "Incredible flying! Check AUTO TOOLS, Upgrades & your new Medals!"'
+        : 'Dr. Soren: "Emergency warp saved your ship! Spend your Salvage Credits on Auto-Aim, Missiles & Shields!"';
     this.els.debriefScore.textContent = finalScore.toLocaleString();
     this.els.debriefCredits.textContent = `+${earnedCr.toLocaleString()} CR`;
     this.els.debriefXp.textContent = `+${earnedXp.toLocaleString()} XP`;
@@ -2376,25 +2394,29 @@ class AetherDriftGame {
           e.hp -= dealt;
           if (b.wpnId === 'arc') {
             for (let k = this.enemies.length - 1; k >= 0; k--) {
-              if (k === j) continue;
               const o = this.enemies[k];
+              if (o === e) continue;
               if (Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z) < 18) {
-                o.hp -= dealt * 0.5;
+                const sd = dealt * 0.5;
+                o.hp -= sd;
+                if (o.isBoss && this.gameMode === 'coop' && this.coop) this.coop.sendEvent({ type: 'boss_dmg', slot: o.bossSlot || 'A', dmg: Math.round(sd) });
                 this._spawnPopup(o.x, o.y, o.z, 'ARC!', '#60d5ff');
                 this._spawnExplosion(o.x, o.y, o.z, [0.38, 0.82, 1.0], 5, 0.55);
-                if (o.hp <= 0) this._destroyEnemy(k);
+                if (o.hp <= 0) { if (k < j) j--; this._destroyEnemy(k); }
                 break;
               }
             }
           } else if (b.wpnId === 'vortex') {
             this._spawnPopup(e.x, e.y, e.z, 'VORTEX!', '#d946ef');
             for (let k = this.enemies.length - 1; k >= 0; k--) {
-              if (k === j) continue;
               const o = this.enemies[k];
+              if (o === e) continue;
               if (Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z) < 12) {
-                o.hp -= dealt * 0.45;
+                const sd = dealt * 0.45;
+                o.hp -= sd;
+                if (o.isBoss && this.gameMode === 'coop' && this.coop) this.coop.sendEvent({ type: 'boss_dmg', slot: o.bossSlot || 'A', dmg: Math.round(sd) });
                 this._spawnExplosion(o.x, o.y, o.z, [0.78, 0.36, 1.0], 5, 0.6);
-                if (o.hp <= 0) this._destroyEnemy(k);
+                if (o.hp <= 0) { if (k < j) j--; this._destroyEnemy(k); }
               }
             }
           }
@@ -2432,7 +2454,9 @@ class AetherDriftGame {
       for (let j = this.enemies.length - 1; j >= 0 && !remove; j--) {
         const e = this.enemies[j];
         if (Math.hypot(m.x - e.x, m.y - e.y, m.z - e.z) < e.radius + 2.5) {
-          e.hp -= 68 * (1 + (this.profile.upgrades.weapon || 0) * 0.1);
+          const mdmg = 68 * (1 + (this.profile.upgrades.weapon || 0) * 0.1);
+          e.hp -= mdmg;
+          if (e.isBoss && this.gameMode === 'coop' && this.coop) this.coop.sendEvent({ type: 'boss_dmg', slot: e.bossSlot || 'A', dmg: Math.round(mdmg) });
           p.hyper = Math.min(100, p.hyper + 6 * hyperGain);
           this.hitFlash = 1.0; this._spawnExplosion(m.x, m.y, m.z, [1.0, 0.48, 0.14], 12, 0.9);
           this.audio.playExplosion(0.75); remove = true;
