@@ -1,17 +1,31 @@
-# AETHER DRIFT // ZERO-G v2.0 — Helios Breach
+# Aether Drift: Zero-G (`AETHER DRIFT // ZERO-G: Helios Breach`)
 
-Futuristic 3D WebGL orbital combat Progressive Web App (PWA) with zero external runtime dependencies. Playable on **PC (Keyboard & Mouse)**, **Gamepad**, and **Android Touch** — ready for **Vercel** HTTPS deployment and **Google Play Store** (Trusted Web Activity / `.aab`).
+> **3D sci-fi space shooter! 8 sectors, boss battles, auto-aim, upgrades & synth OST**
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/cha-llc/aether-drift-zero-g)
 
-## Features
-- **Custom 3D WebGL Engine (`src/engine3d.js`)**: Fresnel rim-lit hard-surface shaders, orbital fog, 1,600-star warp field, planetary backdrop, and procedural 3D meshes.
-- **5-Level Story Campaign (*Operation: Helios Breach*)**: Tungsten Corridor, Cryo Eclipse (laser barriers), Debris Belt 09 (destructible asteroids), Solar Flare (Valkyrie Heavy Cruiser), and Singularity Spire (Aether Sovereign dreadnought boss), with live HUD radio comms.
-- **3 Game Modes**: Story Campaign, Endless Arcade, and Boss Rush.
-- **Hangar Upgrade Bay**: Spend Salvage Credits (`CR`) on 5 persistent upgrades (Weapons, Armor, Boost, Missiles, Phase Roll).
-- **Procedural Web Audio Synth (`src/audio.js`)**: Dynamic combat/boss soundtrack and sci-fi SFX with zero external audio files.
-- **Camera & Controls**: 3rd-Person Chase / 1st-Person Cockpit (`C`), PC Keyboard + Mouse, Gamepad API, and adaptive Android touch controls.
-- **Google Play Store TWA Ready**: Includes `manifest.webmanifest`, `sw.js`, `privacy.html`, `.well-known/assetlinks.json`, `twa-manifest.json`, `vercel.json`, and `GOOGLE_PLAY_AND_VERCEL_GUIDE.md`.
+- **Play Online / Installable PWA**: https://aetherdriftzero.vercel.app/
+- **Privacy Policy**: https://aetherdriftzero.vercel.app/privacy.html
 
-## Quick Deploy to Vercel & Google Play
-See [`GOOGLE_PLAY_AND_VERCEL_GUIDE.md`](./GOOGLE_PLAY_AND_VERCEL_GUIDE.md) for the complete 4-step Vercel + Bubblewrap `.aab` + Play Console checklist.
+## Overview
+
+Pilot your orbital interceptor through 8 high-speed 3D sectors in **AETHER DRIFT // ZERO-G: Helios Breach**!
+
+Humanity’s deep-space power source—the **Helios Dyson Relay**—has been hijacked. Rogue commander **Admiral Vex** sold its outer defense codes to **Aether Sovereign**, a sentient dreadnought AI now purging every corridor. Launch your ship, complete bonus challenges, earn Salvage Credits, and take back the Helios Ring.
+
+## Key Features
+- **8-Sector Story Campaign**: Battle through Tungsten Corridor, Cryo Eclipse, Debris Belt 09, Iron Canyon, Solar Flare, Nebula Foundry, Singularity Spire, and Helios Core with live radio comms and mission briefings.
+- **4 Game Modes & 3 Difficulties**: Story Campaign, Daily Challenge (rotating modifiers & 2x+ rewards), Endless Arcade, and Boss Rush across Pilot, Ace, and Veteran tiers.
+- **4 Ships & Custom Liveries**: Fly the `VX-09 Kestrel`, `MK-IV Bastion`, `S-77 Phantom`, and unlock the secret apex prototype `X-00 Eclipse`—plus unlockable 3D ship liveries.
+- **Arsenal & Tactical Modules**: Switch between Twin Plasma, Scatter Flak, Rail-Lance, and Nova Burst. Unleash EMP Shockwaves and the Hyper-Beam Overcharge. Spend Salvage Credits on the **Auto-Aim Gimbal**, **Auto-Homing Missile Pod**, **Wraith Wingman Escort**, and **Magnetic Salvage Drone**.
+- **10 Hangar Upgrades & Rewards**: Upgrade weapons, energy shields, hull armor, auto-repair nanites, boost, missile capacity, EMP cooldown, and more. Earn Pilot XP, climb from Cadet to Apex Ace, and unlock 8 Medals.
+- **Dynamic Audio**: Original multi-track procedural synthwave combat OST, boss theme, sci-fi SFX, plus custom tracks (`Kalidescope` on Landing, `Mindfall Mix` on Pause, `My Song 35` on Debrief/Victory).
+- **Built for Every Screen**: Play in landscape with adaptive touch controls on Android & iOS (with safe-area insets & portrait rotate prompt), full Gamepad support, or Keyboard & Mouse on PC/Chromebook. Includes offline PWA support.
+
+## Privacy & Data Safety
+- Zero ads, zero accounts, and zero personal data collected.
+- All progress, Salvage Credits, upgrades, and high scores are saved locally on your device.
+- Full Privacy Policy: https://aetherdriftzero.vercel.app/privacy.html
+
+## Vercel & Google Play Store (TWA)
+See [`GOOGLE_PLAY_AND_VERCEL_GUIDE.md`](./GOOGLE_PLAY_AND_VERCEL_GUIDE.md) for the complete Vercel deployment, Bubblewrap `.aab` build, `assetlinks.json`, and Google Play Console compliance checklist.

@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "AETHER DRIFT // ZERO-G: Helios Breach",
-  "short_name": "AETHER DRIFT",
-  "description": "Futuristic 3D WebGL orbital combat campaign, endless arcade, boss rush, and hangar upgrades.",
+  "name": "Aether Drift: Zero-G",
+  "short_name": "Aether Drift",
+  "description": "3D sci-fi space shooter! 8 sectors, boss battles, auto-aim, upgrades & synth OST. Pilot your orbital interceptor through 8 high-speed sectors in AETHER DRIFT // ZERO-G: Helios Breach.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
