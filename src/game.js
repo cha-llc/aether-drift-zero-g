@@ -30,30 +30,36 @@ const WEAPONS = {
 };
 
 const MODULES = [
-  { key: 'autoAim',     name: 'AUTO-AIM GIMBAL [Z]',       desc: 'Automatically tracks & leads the nearest locked hostile with primary fire.', cost: 750 },
-  { key: 'autoMissile', name: 'AUTO-HOMING MISSILE POD [V]',desc: 'Automatically locks targets and fires homing missile salvos when ready.',    cost: 950 },
-  { key: 'wingman',     name: 'WRAITH WINGMAN ESCORT',     desc: 'Lt. Kael Torres flies beside you in 3D firing support plasma bolts.',        cost: 800 },
-  { key: 'magnetMod',   name: 'MAGNETIC SALVAGE DRONE',    desc: 'Pulls 3D power-ups from long range & grants +25% Salvage Credits.',          cost: 500 }
+  { key: 'autoAim',       name: 'AUTO-AIM GIMBAL [Z]',       desc: 'Automatically tracks & leads the nearest locked hostile with primary fire.', cost: 750 },
+  { key: 'autoMissile',   name: 'AUTO-HOMING MISSILE POD [V]',desc: 'Automatically locks targets and fires homing missile salvos when ready.',    cost: 950 },
+  { key: 'wingman',       name: 'WRAITH WINGMAN ESCORT',     desc: 'Lt. Kael Torres flies beside you in 3D firing support plasma bolts.',        cost: 800 },
+  { key: 'magnetMod',     name: 'MAGNETIC SALVAGE DRONE',    desc: 'Pulls 3D power-ups from long range & grants +25% Salvage Credits.',          cost: 500 },
+  { key: 'aegisBarrier',  name: 'AEGIS REFLECTOR SHIELD',    desc: 'Auto-deflects 1 incoming enemy shot every 8s and awards +20 CR.',            cost: 900 },
+  { key: 'overdriveCore', name: 'COMBO OVERDRIVE CORE',      desc: 'Doubles combo timer & grants +30% fire rate at x2.5+ combo.',                cost: 650 }
 ];
 
 const UPGRADE_DEFS = [
-  { key: 'weapon',     name: 'PLASMA OVERCLOCK',  desc: '+15% Primary Weapon Damage',   baseCost: 300, max: 5 },
-  { key: 'shield',     name: 'ENERGY SHIELD GEN', desc: '+25 Max Shield & faster regen',baseCost: 280, max: 5 },
-  { key: 'hull',       name: 'TITANIUM PLATING',  desc: '+20 Max Hull Integrity',       baseCost: 260, max: 5 },
+  { key: 'weapon',     name: 'PLASMA OVERCLOCK',  desc: '+15% Primary Weapon Damage',      baseCost: 300, max: 5 },
+  { key: 'crit',       name: 'TARGETING OPTICS',  desc: '+12% Crit Chance (2x DMG)',       baseCost: 320, max: 5 },
+  { key: 'shield',     name: 'ENERGY SHIELD GEN', desc: '+25 Max Shield & faster regen',   baseCost: 280, max: 5 },
+  { key: 'hull',       name: 'TITANIUM PLATING',  desc: '+20 Max Hull Integrity',          baseCost: 260, max: 5 },
   { key: 'nanites',    name: 'AUTO-REPAIR NANITES',desc: 'Slowly regenerates Hull in flight',baseCost: 360, max: 4 },
-  { key: 'boost',      name: 'AFTERBURNER CORE',  desc: '+20% Boost Recharge Rate',     baseCost: 250, max: 5 },
-  { key: 'missile',    name: 'SALVO RACK',        desc: '-0.5s Homing Cooldown',        baseCost: 350, max: 5 },
-  { key: 'missileCap', name: 'MISSILE CAPACITY',  desc: '+1 Homing Missile per Salvo',  baseCost: 420, max: 4 },
-  { key: 'emp',        name: 'EMP CAPACITOR',     desc: '-1.5s EMP Shockwave Cooldown', baseCost: 380, max: 4 },
-  { key: 'overcharge', name: 'HYPER REACTOR',     desc: '+25% Hyper-Beam charge rate',  baseCost: 340, max: 4 },
-  { key: 'roll',       name: 'PHASE CAPACITOR',   desc: '-0.35s Barrel Roll Cooldown',  baseCost: 280, max: 5 }
+  { key: 'boost',      name: 'AFTERBURNER CORE',  desc: '+20% Boost Recharge Rate',        baseCost: 250, max: 5 },
+  { key: 'missile',    name: 'SALVO RACK',        desc: '-0.5s Homing Cooldown',           baseCost: 350, max: 5 },
+  { key: 'missileCap', name: 'MISSILE CAPACITY',  desc: '+1 Homing Missile per Salvo',     baseCost: 420, max: 4 },
+  { key: 'emp',        name: 'EMP CAPACITOR',     desc: '-1.5s EMP Shockwave Cooldown',    baseCost: 380, max: 4 },
+  { key: 'overcharge', name: 'HYPER REACTOR',     desc: '+25% Hyper-Beam charge rate',     baseCost: 340, max: 4 },
+  { key: 'roll',       name: 'PHASE CAPACITOR',   desc: '-0.35s Barrel Roll Cooldown',     baseCost: 280, max: 5 },
+  { key: 'salvage',    name: 'SALVAGE SCAVENGER', desc: '+15% Salvage Credits per sortie', baseCost: 290, max: 5 }
 ];
 
 const LIVERIES = [
-  { id: 'titanium', name: 'TITANIUM', dot: '#a8b5c4', tint: [1.0, 1.0, 1.0],   cost: 0 },
-  { id: 'crimson',  name: 'CRIMSON',  dot: '#ff4b4b', tint: [1.0, 0.52, 0.48], cost: 450 },
-  { id: 'cryo',     name: 'CRYO',     dot: '#22d3ee', tint: [0.55, 0.95, 1.0], cost: 600 },
-  { id: 'solar',    name: 'SOLAR',    dot: '#ffae2b', tint: [1.0, 0.84, 0.42], cost: 900 }
+  { id: 'titanium', name: 'TITANIUM',  dot: '#a8b5c4', tint: [1.0, 1.0, 1.0],   cost: 0 },
+  { id: 'crimson',  name: 'CRIMSON',   dot: '#ff4b4b', tint: [1.0, 0.52, 0.48], cost: 450 },
+  { id: 'cryo',     name: 'CRYO',      dot: '#22d3ee', tint: [0.55, 0.95, 1.0], cost: 600 },
+  { id: 'obsidian', name: 'OBSIDIAN',  dot: '#38bdf8', tint: [0.32, 0.42, 0.58],cost: 750 },
+  { id: 'solar',    name: 'SOLAR',     dot: '#ffae2b', tint: [1.0, 0.84, 0.42], cost: 900 },
+  { id: 'apex',     name: 'APEX GOLD', dot: '#fde047', tint: [1.0, 0.92, 0.25], cost: 1200 }
 ];
 
 const DIFFICULTIES = {
@@ -238,6 +244,7 @@ class AetherDriftGame {
     this.pickups = []; this.shards = []; this.shockwaves = []; this.popups = [];
     this.ribs = Array.from({ length: 14 }, (_, i) => ({ z: -i * 28, rot: i * 0.18 }));
     this.wingmanTimer = 0;
+    this.aegisTimer = 0;
     this.tutorialStep = -1;
     this.tutorialTimer = 0;
     this.sectorElapsed = 0;
@@ -315,13 +322,15 @@ class AetherDriftGame {
       eclipseUnlocked: false,
       livery: 'titanium', ownedLiveries: ['titanium'], medals: [],
       modules: {
-        autoAim:     { owned: false, active: true },
-        autoMissile: { owned: false, active: true },
-        wingman:     { owned: false, active: true },
-        magnetMod:   { owned: false, active: true }
+        autoAim:       { owned: false, active: true },
+        autoMissile:   { owned: false, active: true },
+        wingman:       { owned: false, active: true },
+        magnetMod:     { owned: false, active: true },
+        aegisBarrier:  { owned: false, active: true },
+        overdriveCore: { owned: false, active: true }
       },
       settings: { autoFire: false, gfx: 'high', haptics: true, sens: 1.0 },
-      upgrades: { weapon: 0, shield: 0, hull: 0, nanites: 0, boost: 0, missile: 0, missileCap: 0, emp: 0, overcharge: 0, roll: 0 },
+      upgrades: { weapon: 0, crit: 0, shield: 0, hull: 0, nanites: 0, boost: 0, missile: 0, missileCap: 0, emp: 0, overcharge: 0, roll: 0, salvage: 0 },
       scores: []
     };
   }
@@ -1385,7 +1394,9 @@ class AetherDriftGame {
     if (!victory) this.audio.playExplosion(1.6); else this.audio.playReward();
 
     const dailyMult = this.gameMode === 'daily' ? this.dailyMod.mult : 1.0;
-    const magMult = this.profile.modules.magnetMod?.owned && this.profile.modules.magnetMod?.active ? 1.25 : 1.0;
+    const magBase = this.profile.modules.magnetMod?.owned && this.profile.modules.magnetMod?.active ? 1.25 : 1.0;
+    const salvageMult = 1 + (this.profile.upgrades.salvage || 0) * 0.15;
+    const magMult = magBase * salvageMult;
     const mult = DIFFICULTIES[this.difficulty].rewardMult * dailyMult * magMult;
     const finalScore = Math.floor(this.score * DIFFICULTIES[this.difficulty].rewardMult);
     const earnedCr = Math.floor(this.runCredits * magMult + (victory ? 1200 * mult : 0));
@@ -1460,7 +1471,8 @@ class AetherDriftGame {
   _firePrimary() {
     const wpn = WEAPONS[this.activeWeapon];
     if (this.player.fireCd > 0) return;
-    this.player.fireCd = this.rapidTime > 0 ? wpn.rate * 0.52 : wpn.rate;
+    const odActive = this.profile.modules.overdriveCore?.owned && this.profile.modules.overdriveCore?.active && this.combo >= 2.5;
+    this.player.fireCd = (this.rapidTime > 0 ? wpn.rate * 0.52 : wpn.rate) * (odActive ? 0.77 : 1.0);
     const choiceMult = this.sectorChoice === 'overclock' ? 1.3 : 1.0;
     const dailyMult = this.gameMode === 'daily' && this.dailyMod.dmgMult ? this.dailyMod.dmgMult : 1.0;
     const dmgMult = (1 + (this.profile.upgrades.weapon || 0) * 0.15) * choiceMult * dailyMult;
@@ -1648,6 +1660,7 @@ class AetherDriftGame {
     }
 
     // Wingman AI Escort!
+    this.aegisTimer = Math.max(0, this.aegisTimer - dt);
     if (this.profile.modules.wingman?.owned && this.profile.modules.wingman?.active) {
       this.wingmanTimer -= dt;
       if (this.wingmanTimer <= 0 && this.enemies.length) {
@@ -1755,7 +1768,8 @@ class AetherDriftGame {
       if (!g.passed && Math.abs(g.z - p.z) < 4.5 && Math.hypot(g.x - p.x, g.y - p.y) < 9.5) {
         g.passed = true; p.boost = Math.min(100, p.boost + 42); p.hull = Math.min(p.maxHull, p.hull + 14);
         this.combo = Math.min(12.0, this.combo + 0.5); this.maxCombo = Math.max(this.maxCombo, this.combo);
-        this.comboTimer = 8.0; this.score += 500 * this.combo; this.runCredits += 35;
+        const odMult = this.profile.modules.overdriveCore?.owned && this.profile.modules.overdriveCore?.active ? 2.0 : 1.0;
+        this.comboTimer = 8.0 * odMult; this.score += 500 * this.combo; this.runCredits += 35;
         this.runRings += 1; this.sectorRings += 1;
         this._spawnPopup(g.x, g.y, g.z, '+500  +35CR', '#22d3ee');
         this.audio.playRingPass(this.combo); this._updateChallengeChip();
@@ -1788,7 +1802,11 @@ class AetherDriftGame {
       for (let j = this.enemies.length - 1; j >= 0 && !remove; j--) {
         const e = this.enemies[j];
         if (Math.hypot(b.x - e.x, b.y - e.y, b.z - e.z) < e.radius + 1.5) {
-          e.hp -= b.dmg; this.hitFlash = 1.0; p.hyper = Math.min(100, p.hyper + 2.8 * hyperGain);
+          const critChance = (this.profile.upgrades.crit || 0) * 0.12;
+          const isCrit = critChance > 0 && Math.random() < critChance;
+          e.hp -= isCrit ? b.dmg * 2 : b.dmg;
+          if (isCrit) this._spawnPopup(e.x, e.y, e.z, 'CRIT!', '#fde047');
+          this.hitFlash = 1.0; p.hyper = Math.min(100, p.hyper + 2.8 * hyperGain);
           this._spawnExplosion(b.x, b.y, b.z, [1.0, 0.72, 0.24], 4, 0.45);
           if (!b.pierce) remove = true;
           if (e.hp <= 0) this._destroyEnemy(j);
@@ -1865,10 +1883,16 @@ class AetherDriftGame {
     for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
       const eb = this.enemyBullets[i]; eb.x += eb.vx * dt; eb.y += eb.vy * dt; eb.z += eb.vz * dt; eb.life -= dt;
       if (Math.hypot(eb.x - p.x, eb.y - p.y, eb.z - p.z) < 2.2) {
+        const aegisReady = this.profile.modules.aegisBarrier?.owned && this.profile.modules.aegisBarrier?.active && this.aegisTimer <= 0;
         if (p.invuln > 0) {
           this.score += 150 * this.combo; this.runCredits += 15;
           this._spawnPopup(eb.x, eb.y, eb.z, 'DEFLECT!', '#22d3ee');
           this._spawnExplosion(eb.x, eb.y, eb.z, [0.22, 0.92, 1], 6, 0.5);
+        } else if (aegisReady) {
+          this.aegisTimer = 8.0;
+          this.score += 200 * this.combo; this.runCredits += 20;
+          this._spawnPopup(eb.x, eb.y, eb.z, 'AEGIS! +20CR', '#38bdf8');
+          this._spawnExplosion(eb.x, eb.y, eb.z, [0.22, 0.92, 1], 9, 0.7);
         }
         else this._damagePlayer(14);
         this.enemyBullets.splice(i, 1); continue;
@@ -1891,7 +1915,8 @@ class AetherDriftGame {
   _destroyEnemy(index) {
     const e = this.enemies[index]; this.enemies.splice(index, 1);
     this.kills += 1; this.sectorKills += 1; this.profile.totalKills = (this.profile.totalKills || 0) + 1;
-    this.combo = Math.min(12.0, this.combo + 0.3); this.maxCombo = Math.max(this.maxCombo, this.combo); this.comboTimer = 6.5;
+    const odMult = this.profile.modules.overdriveCore?.owned && this.profile.modules.overdriveCore?.active ? 2.0 : 1.0;
+    this.combo = Math.min(12.0, this.combo + 0.3); this.maxCombo = Math.max(this.maxCombo, this.combo); this.comboTimer = 6.5 * odMult;
     this._awardMedal('first_blood');
     if (this.profile.totalKills >= 25) this._awardMedal('ace_pilot');
     if (this.combo >= 4.0) this._awardMedal('combo_king');
