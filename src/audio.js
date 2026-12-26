@@ -58,15 +58,15 @@ export class SoundSynth {
     this.ctx = new AC();
 
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.45;
+    this.master.gain.value = this.muted ? 0 : 0.72;
     this.master.connect(this.ctx.destination);
 
     this.musicBus = this.ctx.createGain();
-    this.musicBus.gain.value = this.musicMuted ? 0 : 0.58;
+    this.musicBus.gain.value = this.musicMuted ? 0 : 0.88;
     this.musicBus.connect(this.master);
 
     this.sfxBus = this.ctx.createGain();
-    this.sfxBus.gain.value = 0.85;
+    this.sfxBus.gain.value = 0.75;
     this.sfxBus.connect(this.master);
 
     const rate = this.ctx.sampleRate;
@@ -99,14 +99,14 @@ export class SoundSynth {
   setMuted(m) {
     this.muted = m;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(m ? 0 : 0.45, this.ctx.currentTime, 0.04);
+      this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.04);
     }
   }
 
   setMusicMuted(m) {
     this.musicMuted = m;
     if (this.musicBus && this.ctx) {
-      this.musicBus.gain.setTargetAtTime(m ? 0 : 0.58, this.ctx.currentTime, 0.05);
+      this.musicBus.gain.setTargetAtTime(m ? 0 : 0.88, this.ctx.currentTime, 0.05);
     }
   }
 
@@ -117,7 +117,7 @@ export class SoundSynth {
   updateEngine(active, boostRatio) {
     if (!this.ctx || !this.engineGain) return;
     const now = this.ctx.currentTime;
-    this.engineGain.gain.setTargetAtTime(active ? 0.045 + boostRatio * 0.065 : 0.0, now, 0.08);
+    this.engineGain.gain.setTargetAtTime(active ? 0.025 + boostRatio * 0.04 : 0.0, now, 0.08);
     this.engineOsc.frequency.setTargetAtTime(52 + boostRatio * 48, now, 0.06);
     this.engineSub.frequency.setTargetAtTime(34 + boostRatio * 24, now, 0.06);
     this.engineFilter.frequency.setTargetAtTime(160 + boostRatio * 480, now, 0.08);
@@ -127,12 +127,12 @@ export class SoundSynth {
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.setValueAtTime(155, now);
     osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
-    g.gain.setValueAtTime(0.38, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    g.gain.setValueAtTime(0.5, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
     osc.connect(g); g.connect(this.musicBus);
-    osc.start(now); osc.stop(now + 0.17);
+    osc.start(now); osc.stop(now + 0.18);
   }
 
   _playSnare(now) {
@@ -142,10 +142,10 @@ export class SoundSynth {
     flt.type = 'bandpass';
     flt.frequency.setValueAtTime(1600, now);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.16, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    g.gain.setValueAtTime(0.24, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     src.connect(flt); flt.connect(g); g.connect(this.musicBus);
-    src.start(now); src.stop(now + 0.12);
+    src.start(now); src.stop(now + 0.13);
   }
 
   _playHat(now, accent = false) {
@@ -155,10 +155,10 @@ export class SoundSynth {
     flt.type = 'highpass';
     flt.frequency.setValueAtTime(6800, now);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(accent ? 0.065 : 0.032, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    g.gain.setValueAtTime(accent ? 0.11 : 0.055, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
     src.connect(flt); flt.connect(g); g.connect(this.musicBus);
-    src.start(now); src.stop(now + 0.05);
+    src.start(now); src.stop(now + 0.055);
   }
 
   _playPad(now, rootFreq, dur) {
@@ -169,9 +169,9 @@ export class SoundSynth {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(SEMI(rootFreq * 2, semi), now);
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(620, now);
+      flt.frequency.setValueAtTime(760, now);
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.032, now + 0.12);
+      g.gain.linearRampToValueAtTime(0.068, now + 0.12);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(flt); flt.connect(g); g.connect(this.musicBus);
       osc.start(now); osc.stop(now + dur + 0.02);
@@ -180,6 +180,7 @@ export class SoundSynth {
 
   tickMusic(dt, active, bossMode) {
     if (!this.ctx || this.muted || this.musicMuted || !active) return;
+    if (this.ctx.state === 'suspended') return;
     const track = bossMode ? BOSS_TRACK : TRACKS[this.trackIndex % TRACKS.length];
     const stepDur = 60 / track.bpm / 4; // 16th notes
     this.musicAccum += dt;
@@ -193,17 +194,14 @@ export class SoundSynth {
     const chordSemi = track.prog[bar % track.prog.length];
     const chordRoot = SEMI(track.root, chordSemi);
 
-    // Drums: 4-on-the-floor kick, snare on 4 & 12, rolling 16th hi-hats
     if (beatStep % 4 === 0) this._playKick(now);
     if (beatStep === 4 || beatStep === 12) this._playSnare(now);
     if (beatStep % 2 === 1 || bossMode) this._playHat(now, beatStep % 4 === 2);
 
-    // Lush chord pad on start of every bar
     if (beatStep === 0) {
       this._playPad(now, chordRoot, stepDur * 15);
     }
 
-    // Driving octave synthwave bass
     if (beatStep % 2 === 0 || bossMode) {
       const bassOct = beatStep % 4 === 2 ? 12 : 0;
       const osc = this.ctx.createOscillator();
@@ -212,27 +210,25 @@ export class SoundSynth {
       osc.type = bossMode ? 'sawtooth' : 'square';
       osc.frequency.setValueAtTime(SEMI(chordRoot, bassOct), now);
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(bossMode ? 780 : 480, now);
-      flt.frequency.exponentialRampToValueAtTime(120, now + stepDur * 1.4);
-      g.gain.setValueAtTime(bossMode ? 0.11 : 0.08, now);
+      flt.frequency.setValueAtTime(bossMode ? 960 : 620, now);
+      flt.frequency.exponentialRampToValueAtTime(140, now + stepDur * 1.4);
+      g.gain.setValueAtTime(bossMode ? 0.19 : 0.15, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 1.5);
       osc.connect(flt); flt.connect(g); g.connect(this.musicBus);
       osc.start(now); osc.stop(now + stepDur * 1.6);
     }
 
-    // Sparkling 16th arpeggiator
     const arpIdx = (step + bar) % track.scale.length;
     const arpFreq = SEMI(chordRoot * 4, track.scale[arpIdx]);
     const arp = this.ctx.createOscillator();
     const ag = this.ctx.createGain();
     arp.type = 'triangle';
     arp.frequency.setValueAtTime(arpFreq, now);
-    ag.gain.setValueAtTime(bossMode ? 0.05 : 0.036, now);
+    ag.gain.setValueAtTime(bossMode ? 0.11 : 0.085, now);
     ag.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 0.9);
     arp.connect(ag); ag.connect(this.musicBus);
     arp.start(now); arp.stop(now + stepDur);
 
-    // Lead synth motif (enters on alternating bars for dynamic phrasing)
     if ((bar === 1 || bar === 3 || bossMode) && beatStep % 2 === 0) {
       const note = track.lead[(beatStep / 2) % track.lead.length];
       const lead = this.ctx.createOscillator();
@@ -241,8 +237,8 @@ export class SoundSynth {
       lead.type = 'sawtooth';
       lead.frequency.setValueAtTime(SEMI(track.root * 4, note), now);
       lflt.type = 'lowpass';
-      lflt.frequency.setValueAtTime(bossMode ? 1800 : 1250, now);
-      lg.gain.setValueAtTime(bossMode ? 0.065 : 0.05, now);
+      lflt.frequency.setValueAtTime(bossMode ? 2200 : 1650, now);
+      lg.gain.setValueAtTime(bossMode ? 0.13 : 0.105, now);
       lg.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 1.9);
       lead.connect(lflt); lflt.connect(lg); lg.connect(this.musicBus);
       lead.start(now); lead.stop(now + stepDur * 2.0);

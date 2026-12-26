@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aether-drift-v3';
+const CACHE_NAME = 'aether-drift-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -26,20 +26,19 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Network-first so players always receive the newest music/features when online,
+// with automatic offline cache fallback.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.pathname.startsWith('/.well-known/')) return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return res;
-      }).catch(() => caches.match('./index.html'));
-    })
+    fetch(event.request).then((res) => {
+      if (res && res.status === 200 && res.type === 'basic') {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+      }
+      return res;
+    }).catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
   );
 });

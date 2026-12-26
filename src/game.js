@@ -237,6 +237,11 @@ class AetherDriftGame {
     this._renderMedals();
     this._renderLeaderboard();
     this._syncRankHeader();
+    this._syncOptionLabels();
+
+    if (!this.profile.seenIntro) {
+      this._openIntro();
+    }
 
     this.lastTime = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -251,7 +256,8 @@ class AetherDriftGame {
       credits: 500,
       xp: 0,
       totalKills: 0,
-      unlockedSector: 7, // Allow players to explore campaign sectors freely
+      seenIntro: false,
+      unlockedSector: 7,
       livery: 'titanium',
       ownedLiveries: ['titanium'],
       medals: [],
@@ -345,6 +351,21 @@ class AetherDriftGame {
       btnMute: document.getElementById('btn-mute'),
       btnMusic: document.getElementById('btn-music'),
       btnCam: document.getElementById('btn-cam'),
+      btnOptions: document.getElementById('btn-options'),
+      introScreen: document.getElementById('intro-screen'),
+      missionScreen: document.getElementById('mission-screen'),
+      helpScreen: document.getElementById('help-screen'),
+      briefingAvatar: document.getElementById('briefing-avatar'),
+      briefingKicker: document.getElementById('briefing-kicker'),
+      briefingTitle: document.getElementById('briefing-title'),
+      briefingStory: document.getElementById('briefing-story'),
+      briefingObj: document.getElementById('briefing-obj'),
+      briefingChallenge: document.getElementById('briefing-challenge'),
+      briefingBoss: document.getElementById('briefing-boss'),
+      optMusic: document.getElementById('opt-music'),
+      optSfx: document.getElementById('opt-sfx'),
+      optCam: document.getElementById('opt-cam'),
+      btnHelpHangar: document.getElementById('btn-help-hangar'),
       btnInstall: document.getElementById('btn-install'),
       pwaStatus: document.getElementById('pwa-status')
     };
@@ -408,9 +429,22 @@ class AetherDriftGame {
     document.getElementById('btn-abort').addEventListener('click', () => this.returnToHangar());
     document.getElementById('btn-resume').addEventListener('click', () => this.togglePause(false));
     document.getElementById('btn-pause').addEventListener('click', () => this.togglePause(true));
+    document.getElementById('btn-intro').addEventListener('click', () => this._openIntro());
+    document.getElementById('btn-intro-start').addEventListener('click', () => this._closeIntro(false));
+    document.getElementById('btn-intro-play').addEventListener('click', () => this._closeIntro(true));
+    document.getElementById('btn-hangar-help').addEventListener('click', () => this._openHelp());
+    document.getElementById('btn-pause-help').addEventListener('click', () => this._openHelp());
+    document.getElementById('btn-briefing-help').addEventListener('click', () => this._openHelp());
+    document.getElementById('btn-briefing-go').addEventListener('click', () => this._beginMission());
+    document.getElementById('btn-help-close').addEventListener('click', () => this._closeHelp());
+    document.getElementById('btn-help-hangar').addEventListener('click', () => { this._closeHelp(true); this.returnToHangar(); });
+    this.els.btnOptions.addEventListener('click', () => this._openHelp());
     this.els.btnMute.addEventListener('click', () => this.toggleMute());
     this.els.btnMusic.addEventListener('click', () => this.toggleMusic());
     this.els.btnCam.addEventListener('click', () => this.toggleCamera());
+    this.els.optMusic.addEventListener('click', () => this.toggleMusic());
+    this.els.optSfx.addEventListener('click', () => this.toggleMute());
+    this.els.optCam.addEventListener('click', () => this.toggleCamera());
     document.getElementById('btn-fullscreen').addEventListener('click', () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.().catch(() => {});
@@ -595,9 +629,27 @@ class AetherDriftGame {
 
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
+      this.audio.unlock();
       this.keys[e.code] = true;
+
+      if (e.code === 'F1') {
+        e.preventDefault();
+        if (this.els.helpScreen && !this.els.helpScreen.classList.contains('hidden')) this._closeHelp();
+        else this._openHelp();
+        return;
+      }
+
+      if (this.state === 'briefing' && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        this._beginMission();
+        return;
+      }
+
       if (e.code === 'Space' && this.state === 'playing') e.preventDefault();
-      if ((e.code === 'Escape' || e.code === 'KeyP') && (this.state === 'playing' || this.state === 'paused')) this.togglePause();
+      if ((e.code === 'Escape' || e.code === 'KeyP')) {
+        if (!this.els.helpScreen.classList.contains('hidden')) { this._closeHelp(); return; }
+        if (this.state === 'playing' || this.state === 'paused') this.togglePause();
+      }
       if (e.code === 'KeyM') this.toggleMute();
       if (e.code === 'KeyN') this.toggleMusic();
       if (e.code === 'KeyC' && this.state === 'playing') this.toggleCamera();
@@ -657,30 +709,103 @@ class AetherDriftGame {
     });
   }
 
+  _syncOptionLabels() {
+    const b = this.audio.musicMuted ? 'OFF' : 'ON';
+    const s = this.audio.muted ? 'OFF' : 'ON';
+    const c = this.cameraMode === 'chase' ? 'CHASE' : 'COCKPIT';
+    this.els.btnMusic.textContent = `BGM: ${b}`;
+    this.els.btnMute.textContent = `SFX: ${s}`;
+    this.els.btnCam.textContent = `CAM: ${c}`;
+    if (this.els.optMusic) this.els.optMusic.textContent = `MUSIC (BGM): ${b}`;
+    if (this.els.optSfx) this.els.optSfx.textContent = `SOUND FX (SFX): ${s}`;
+    if (this.els.optCam) this.els.optCam.textContent = `CAMERA: ${c}`;
+  }
+
+  _openIntro() {
+    this.els.introScreen.classList.remove('hidden');
+  }
+
+  _closeIntro(launchNow = false) {
+    this.audio.unlock();
+    this.profile.seenIntro = true;
+    this._saveProfile();
+    this.els.introScreen.classList.add('hidden');
+    if (launchNow) {
+      this.startSector = 0;
+      this.startGame();
+    }
+  }
+
+  _openHelp() {
+    this.audio.unlock();
+    this._prevStateBeforeHelp = this.state;
+    if (this.state === 'playing') {
+      this.state = 'paused';
+      this.shell.classList.remove('playing');
+      this.audio.updateEngine(false, 0);
+    }
+    this.els.btnHelpHangar.classList.toggle('hidden', this._prevStateBeforeHelp === 'hangar');
+    this._syncOptionLabels();
+    this.els.helpScreen.classList.remove('hidden');
+  }
+
+  _closeHelp(skipResume = false) {
+    this.els.helpScreen.classList.add('hidden');
+    if (!skipResume && this._prevStateBeforeHelp === 'playing' && this.els.pause.classList.contains('hidden')) {
+      this.state = 'playing';
+      this.shell.classList.add('playing');
+    }
+  }
+
+  _showMissionBriefing(idx) {
+    const s = SECTORS[idx % SECTORS.length];
+    const c = CHARACTERS[s.char] || CHARACTERS.vera;
+    this.state = 'briefing';
+    this.shell.classList.remove('playing');
+    this.audio.updateEngine(false, 0);
+    this.els.briefingAvatar.innerHTML = c.svg;
+    this.els.briefingKicker.textContent = `SECTOR ${s.name} // MISSION BRIEFING`;
+    this.els.briefingTitle.textContent = s.name.split('//')[1]?.trim() || s.name;
+    this.els.briefingStory.textContent = `"${s.text}" — ${c.fullName}`;
+    this.els.briefingObj.textContent = s.objective.replace(/^OBJ:\s*/, '');
+    this.els.briefingChallenge.textContent = `${s.challenge.label} (+${s.challenge.reward} CR)`;
+    this.els.briefingBoss.textContent = s.bossName;
+    this.els.missionScreen.classList.remove('hidden');
+  }
+
+  _beginMission() {
+    this.audio.unlock();
+    this.els.missionScreen.classList.add('hidden');
+    this.state = 'playing';
+    this.shell.classList.add('playing');
+    if (this.gameMode === 'bossrush' && !this.bossActive) this._spawnBoss();
+  }
+
   toggleMute() {
     this.audio.unlock();
     this.audio.setMuted(!this.audio.muted);
-    this.els.btnMute.textContent = this.audio.muted ? 'SFX: OFF' : 'SFX: ON';
+    this._syncOptionLabels();
   }
 
   toggleMusic() {
     this.audio.unlock();
     this.audio.setMusicMuted(!this.audio.musicMuted);
-    this.els.btnMusic.textContent = this.audio.musicMuted ? 'BGM: OFF' : 'BGM: ON';
+    this._syncOptionLabels();
   }
 
   toggleCamera() {
     this.cameraMode = this.cameraMode === 'chase' ? 'cockpit' : 'chase';
-    this.els.btnCam.textContent = this.cameraMode === 'chase' ? 'CAM: CHASE' : 'CAM: COCKPIT';
+    this._syncOptionLabels();
   }
 
   startGame() {
     this.audio.unlock();
-    this.state = 'playing';
-    this.shell.classList.add('playing');
+    this.shell.classList.remove('playing');
     this.els.hangar.classList.add('hidden');
     this.els.pause.classList.add('hidden');
     this.els.debrief.classList.add('hidden');
+    this.els.introScreen.classList.add('hidden');
+    this.els.helpScreen.classList.add('hidden');
     this.els.flightHud.classList.remove('hidden');
     this.els.bossBanner.classList.add('hidden');
 
@@ -695,11 +820,10 @@ class AetherDriftGame {
     this.lockedTarget = null;
     this.els.weapon.textContent = WEAPONS[this.activeWeapon].label;
 
-    this._enterSector(this.startSector, false);
-    if (this.gameMode === 'bossrush') this._spawnBoss();
+    this._enterSector(this.startSector, false, true);
   }
 
-  _enterSector(idx, playWarp = true) {
+  _enterSector(idx, playWarp = true, showBriefing = true) {
     this.sectorIndex = idx;
     this.sectorProgress = 0;
     this.sectorKills = 0; this.sectorRings = 0; this.sectorAsteroids = 0; this.sectorEmps = 0;
@@ -716,6 +840,7 @@ class AetherDriftGame {
     this._updateChallengeChip();
     this._showComms(s.char, s.text, 6.4);
     if (playWarp) { this.warpFlash = 1.0; this.audio.playWarp(); }
+    if (showBriefing) this._showMissionBriefing(idx);
   }
 
   _updateChallengeChip() {

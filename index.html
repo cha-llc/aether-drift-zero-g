@@ -67,6 +67,7 @@
         <button id="btn-cam" class="hud-btn" title="Switch Camera (C)">CAM: CHASE</button>
         <button id="btn-music" class="hud-btn" title="Toggle Music (N)">BGM: ON</button>
         <button id="btn-mute" class="hud-btn" title="Toggle Audio (M)">SFX: ON</button>
+        <button id="btn-options" class="hud-btn" title="Instructions &amp; Options (F1)">OPTIONS [F1]</button>
         <button id="btn-fullscreen" class="hud-btn" title="Fullscreen (F11)">FULL</button>
         <button id="btn-pause" class="hud-btn" title="Pause (Esc / P)">PAUSE</button>
       </div>
@@ -231,9 +232,112 @@
 
         <div class="hangar-actions">
           <button id="btn-launch" class="btn-primary">LAUNCH SORTIE</button>
+          <button id="btn-intro" class="btn-secondary" type="button">STORY INTRO</button>
+          <button id="btn-hangar-help" class="btn-secondary" type="button">HOW TO PLAY [F1]</button>
           <button id="btn-install" class="btn-secondary hidden">INSTALL APP</button>
           <a href="./privacy.html" class="footer-link" target="_blank" rel="noopener">PRIVACY POLICY</a>
           <span id="pwa-status" class="pwa-status">OFFLINE READY</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- First-Time Intro Story Overlay -->
+    <section id="intro-screen" class="overlay-screen hidden" aria-label="Story Introduction">
+      <div class="modal-card modal-wide">
+        <div class="brand-kicker">YEAR 2184 // OPERATION: HELIOS BREACH</div>
+        <h2>THE FALL OF THE HELIOS RING</h2>
+        <div class="story-scroll">
+          <p class="story-lead">Humanity's deep-space power source — the <strong>Helios Dyson Relay</strong> — has been hijacked. Rogue commander <strong>Admiral Vex</strong> sold its outer defense codes to <strong>Aether Sovereign</strong>, a sentient dreadnought AI now purging every orbital corridor.</p>
+          <div class="story-grid">
+            <div class="story-card">
+              <span class="story-tag">YOUR MISSION</span>
+              <p>Pilot your interceptor through <strong>8 hostile sectors</strong>, complete sector bonus challenges, collect Salvage Credits to upgrade your weapons and hull, and destroy the <strong>Aether Sovereign</strong> core in Sector 08.</p>
+            </div>
+            <div class="story-card">
+              <span class="story-tag">QUICK CONTROLS</span>
+              <p><strong>PC:</strong> Move with <strong>WASD</strong>, aim with <strong>Mouse</strong>, fire <strong>LMB/Space</strong>, switch weapons <strong>1–4</strong>, EMP <strong>X</strong>, Missiles <strong>RMB/E</strong>, Barrel Roll <strong>Q</strong>. Press <strong>F1</strong> anytime for full instructions.<br /><strong>Mobile:</strong> Drag the left pad to fly &amp; tap buttons or <strong>OPTIONS</strong>.</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-intro-start" class="btn-primary">ENTER HANGAR</button>
+          <button id="btn-intro-play" class="btn-secondary">LAUNCH SECTOR 01</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Per-Level Mission Briefing Overlay -->
+    <section id="mission-screen" class="overlay-screen hidden" aria-label="Mission Briefing">
+      <div class="modal-card modal-wide">
+        <div class="briefing-top">
+          <div id="briefing-avatar" class="briefing-avatar"></div>
+          <div>
+            <div id="briefing-kicker" class="brand-kicker">SECTOR 01 // MISSION BRIEFING</div>
+            <h2 id="briefing-title">TUNGSTEN CORRIDOR</h2>
+          </div>
+        </div>
+        <p id="briefing-story" class="story-lead"></p>
+        <div class="briefing-grid">
+          <div class="story-card">
+            <span class="story-tag">PRIMARY OBJECTIVE</span>
+            <p id="briefing-obj"></p>
+          </div>
+          <div class="story-card">
+            <span class="story-tag">BONUS CHALLENGE</span>
+            <p id="briefing-challenge"></p>
+          </div>
+          <div class="story-card">
+            <span class="story-tag">BOSS THREAT</span>
+            <p id="briefing-boss"></p>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-briefing-go" class="btn-primary">BEGIN MISSION [SPACE]</button>
+          <button id="btn-briefing-help" class="btn-secondary">CONTROLS [F1]</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Instructions & Options Modal (F1 on PC / OPTIONS on Mobile & PC) -->
+    <section id="help-screen" class="overlay-screen hidden" aria-label="Instructions and Options">
+      <div class="modal-card modal-wide">
+        <div class="brand-kicker">PILOT MANUAL &amp; OPTIONS</div>
+        <h2>HOW TO PLAY</h2>
+        <div class="options-toggles">
+          <button id="opt-music" class="hud-btn opt-btn" type="button">MUSIC (BGM): ON</button>
+          <button id="opt-sfx" class="hud-btn opt-btn" type="button">SOUND FX (SFX): ON</button>
+          <button id="opt-cam" class="hud-btn opt-btn" type="button">CAMERA: CHASE</button>
+        </div>
+        <div class="help-grid">
+          <div class="story-card">
+            <span class="story-tag">PC CONTROLS (KEYBOARD &amp; MOUSE)</span>
+            <ul class="controls-list">
+              <li><kbd>W A S D</kbd> / <kbd>ARROWS</kbd><span>Fly ship (6-DOF)</span></li>
+              <li><kbd>MOUSE</kbd><span>Aim &amp; Radar Lock-On</span></li>
+              <li><kbd>LMB</kbd> / <kbd>SPACE</kbd><span>Fire Primary Weapon</span></li>
+              <li><kbd>1 2 3 4</kbd><span>Twin / Flak / Rail / Nova</span></li>
+              <li><kbd>X</kbd> / <kbd>G</kbd><span>EMP Shockwave (clear shots)</span></li>
+              <li><kbd>RMB</kbd> / <kbd>E</kbd><span>Homing Missile Salvo</span></li>
+              <li><kbd>SHIFT</kbd><span>Overdrive Boost</span></li>
+              <li><kbd>Q</kbd> / <kbd>F</kbd><span>Barrel Roll (deflect shots)</span></li>
+              <li><kbd>C</kbd> / <kbd>N</kbd> / <kbd>M</kbd><span>Cam / Music / SFX</span></li>
+              <li><kbd>F1</kbd> / <kbd>ESC</kbd><span>This Guide / Pause</span></li>
+            </ul>
+          </div>
+          <div class="story-card">
+            <span class="story-tag">MOBILE TOUCH &amp; TIPS</span>
+            <ul class="tips-list">
+              <li><strong>Left Pad:</strong> Drag to steer &amp; aim simultaneously.</li>
+              <li><strong>Right Buttons:</strong> Tap <em>FIRE</em>, <em>EMP</em>, <em>MISSILE</em>, <em>BOOST</em>, <em>ROLL</em>, or <em>WPN</em> to switch weapons.</li>
+              <li><strong>Warp Rings:</strong> Fly through glowing cyan rings to heal Hull, refill Boost, and raise your Combo.</li>
+              <li><strong>Upgrades &amp; Rewards:</strong> Earn Salvage Credits &amp; Medals every sortie to upgrade your weapons, hull, and EMP capacitor.</li>
+              <li><strong>Gamepad:</strong> Supports Xbox / PlayStation controllers automatically.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-help-close" class="btn-primary">CLOSE &amp; RESUME</button>
+          <button id="btn-help-hangar" class="btn-secondary hidden">RETURN TO HANGAR</button>
         </div>
       </div>
     </section>
@@ -245,6 +349,7 @@
         <h2>SORTIE PAUSED</h2>
         <div class="modal-actions">
           <button id="btn-resume" class="btn-primary">RESUME FLIGHT</button>
+          <button id="btn-pause-help" class="btn-secondary">OPTIONS / HELP [F1]</button>
           <button id="btn-abort" class="btn-secondary">RETURN TO HANGAR</button>
         </div>
       </div>
