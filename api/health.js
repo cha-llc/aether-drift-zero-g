@@ -1,6 +1,6 @@
-import { getDatabaseUrl, neonQuery } from './_neon.js';
+const { getDatabaseUrl, neonQuery } = require('./_neon');
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   const hasDb = Boolean(getDatabaseUrl());
   if (!hasDb) {
     return res.status(200).json({
@@ -16,4 +16,4 @@ export default async function handler(req, res) {
   } catch (err) {
     return res.status(500).json({ ok: false, db: 'neon-error', error: err.message });
   }
-}
+};

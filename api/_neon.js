@@ -2,11 +2,11 @@
  * Zero-dependency Neon Serverless PostgreSQL HTTP helper.
  * Uses Neon's built-in /sql HTTP endpoint with DATABASE_URL (or NEON_DATABASE_URL).
  */
-export function getDatabaseUrl() {
+function getDatabaseUrl() {
   return process.env.DATABASE_URL || process.env.NEON_DATABASE_URL || '';
 }
 
-export async function neonQuery(query, params = []) {
+async function neonQuery(query, params = []) {
   const conn = getDatabaseUrl();
   if (!conn) return { configured: false, rows: [] };
   let host = '';
@@ -31,7 +31,7 @@ export async function neonQuery(query, params = []) {
   return { configured: true, rows: data.rows || [] };
 }
 
-export async function ensureSchema() {
+async function ensureSchema() {
   await neonQuery(`
     CREATE TABLE IF NOT EXISTS leaderboard (
       id SERIAL PRIMARY KEY,
@@ -52,3 +52,5 @@ export async function ensureSchema() {
     );
   `);
 }
+
+module.exports = { getDatabaseUrl, neonQuery, ensureSchema };

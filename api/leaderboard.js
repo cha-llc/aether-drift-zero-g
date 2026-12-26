@@ -1,6 +1,6 @@
-import { ensureSchema, getDatabaseUrl, neonQuery } from './_neon.js';
+const { ensureSchema, getDatabaseUrl, neonQuery } = require('./_neon');
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   if (!getDatabaseUrl()) {
     return res.status(200).json({ ok: true, mode: 'local', scores: [] });
   }
@@ -35,4 +35,4 @@ export default async function handler(req, res) {
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
-}
+};
