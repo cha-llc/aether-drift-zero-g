@@ -38,7 +38,8 @@ const MODULES = [
   { key: 'magnetMod',     name: 'MAGNETIC SALVAGE DRONE',    desc: 'Pulls 3D power-ups from long range & grants +25% Salvage Credits.',          cost: 500 },
   { key: 'aegisBarrier',  name: 'AEGIS REFLECTOR SHIELD',    desc: 'Auto-deflects 1 incoming enemy shot every 8s and awards +20 CR.',            cost: 900 },
   { key: 'novaShield',    name: 'SHIELD NOVA BURST',         desc: 'When shields break, unleashes a shockwave clearing nearby shots & foes.',    cost: 850 },
-  { key: 'overdriveCore', name: 'COMBO OVERDRIVE CORE',      desc: 'Doubles combo timer & grants +30% fire rate at x2.5+ combo.',                cost: 650 }
+  { key: 'overdriveCore', name: 'COMBO OVERDRIVE CORE',      desc: 'Doubles combo timer & grants +30% fire rate at x2.5+ combo.',                cost: 650 },
+  { key: 'droneSwarm',    name: 'INTERCEPTOR SWARM',         desc: 'Launches autonomous strike drones every 3.5s that seek & hit hostiles.',    cost: 1100 }
 ];
 
 const UPGRADE_DEFS = [
@@ -52,6 +53,8 @@ const UPGRADE_DEFS = [
   { key: 'missile',     name: 'SALVO RACK',        desc: '-0.5s Homing Cooldown',                  baseCost: 350, max: 5 },
   { key: 'missileCap',  name: 'MISSILE CAPACITY',  desc: '+1 Homing Missile per Salvo',            baseCost: 420, max: 4 },
   { key: 'emp',         name: 'EMP CAPACITOR',     desc: '-1.5s EMP Shockwave Cooldown',           baseCost: 380, max: 4 },
+  { key: 'chrono',      name: 'CHRONO CAPACITOR',  desc: '-2.0s Chrono [T] CD & +0.6s duration',   baseCost: 350, max: 4 },
+  { key: 'vampire',     name: 'SYPHON CORE',       desc: '+3 Shield & +2 Hull per hostile kill',   baseCost: 380, max: 4 },
   { key: 'overcharge',  name: 'HYPER REACTOR',     desc: '+25% Hyper-Beam charge rate',            baseCost: 340, max: 4 },
   { key: 'roll',        name: 'PHASE CAPACITOR',   desc: '-0.35s Barrel Roll Cooldown',            baseCost: 280, max: 5 },
   { key: 'salvage',     name: 'SALVAGE SCAVENGER', desc: '+15% Salvage Credits per sortie',        baseCost: 290, max: 5 }
@@ -107,7 +110,7 @@ const CHARACTERS = {
   },
   soren: {
     name: 'ENG // SOREN', fullName: 'Dr. Soren Lindqvist', role: 'CHIEF ENGINEER', kind: 'ai',
-    bio: 'Architect of the Auto-Aim Gimbal, Auto-Homing Missile Pod, EMP Shockwave, and Hyper-Beam Reactor.',
+    bio: 'Architect of the Auto-Aim Gimbal, Auto-Homing Missile Pod, EMP Shockwave, Chrono Field, and Hyper-Beam Reactor.',
     svg: '<svg viewBox="0 0 40 40" width="100%" height="100%"><rect width="40" height="40" fill="#141821"/><rect x="10" y="10" width="20" height="20" rx="4" fill="none" stroke="#a7b7cc" stroke-width="2"/><circle cx="20" cy="20" r="5" fill="#ff8c1a"/><line x1="20" y1="6" x2="20" y2="34" stroke="#22d3ee" stroke-width="1.5" opacity="0.6"/></svg>'
   },
   vex: {
@@ -127,10 +130,12 @@ const MEDALS = [
   { id: 'ace_pilot',     name: 'ACE INTERCEPTOR',  desc: 'Destroy 25 total hostiles',        reward: 400 },
   { id: 'ring_master',   name: 'WARP RUNNER',      desc: 'Thread 3 energy rings in 1 sortie',reward: 300 },
   { id: 'emp_specialist',name: 'SIGNAL BREAKER',   desc: 'Trigger EMP Shockwave in combat',  reward: 250 },
+  { id: 'chrono_master', name: 'TIME BENDER',      desc: 'Activate Chrono Field [T] in combat',reward: 250 },
   { id: 'hyper_user',    name: 'NOVA CONDUIT',     desc: 'Fire the Hyper-Beam Overcharge',   reward: 350 },
   { id: 'boss_slayer',   name: 'FLAGSHIP BREAKER', desc: 'Defeat any Sector Boss',           reward: 500 },
   { id: 'combo_king',    name: 'UNSTOPPABLE',      desc: 'Reach a x4.0 combo multiplier',    reward: 450 },
-  { id: 'hero_helios',   name: 'HELIOS SAVIOR',    desc: 'Beat Sector 08 — Aether Sovereign',reward: 1500 }
+  { id: 'hero_helios',   name: 'HELIOS SAVIOR',    desc: 'Beat Sector 08 — Aether Sovereign',reward: 1500 },
+  { id: 'omega_victor',  name: 'OMEGA SLAYER',     desc: 'Beat Sector 12 — Aether Omega',    reward: 2500 }
 ];
 
 const SECTORS = [
@@ -144,7 +149,7 @@ const SECTORS = [
   },
   {
     name: '02 // CRYO ECLIPSE', objective: 'OBJ: DODGE LASERS & CRYO CARRIER',
-    char: 'helios', text: 'Automated cryo-laser barriers online. Press [X] for EMP Shockwave to clear incoming fire!',
+    char: 'helios', text: 'Automated cryo-laser barriers online. Press [X] for EMP Shockwave or [T] for Chrono Field!',
     bossType: 'carrier', bossName: 'CRYO DRONE CARRIER // BAY OPEN', bossHp: 440, bossChar: 'vera',
     bossLine: 'Carrier is launching Vanguard drones—use Homing Missiles [E] or Auto-Homing Pod!',
     duration: 24, hazards: ['laser'], challenge: { kind: 'rings', goal: 2, label: 'PASS 2 WARP RINGS', reward: 260 },
@@ -200,11 +205,47 @@ const SECTORS = [
   },
   {
     name: '08 // HELIOS CORE', objective: 'OBJ: DESTROY AETHER SOVEREIGN AI',
-    char: 'vera', text: 'Final stand, Pilot! Destroy the Aether Sovereign dreadnought and liberate the Helios Ring!',
-    bossType: 'sovereign', bossName: 'AETHER SOVEREIGN // FINAL DREADNOUGHT', bossHp: 1320, bossChar: 'sovereign',
+    char: 'vera', text: 'Destroy the Aether Sovereign dreadnought and breach into the Outer Void Rift!',
+    bossType: 'sovereign', bossName: 'AETHER SOVEREIGN // CORE DREADNOUGHT', bossHp: 1320, bossChar: 'sovereign',
     bossLine: 'TOTAL ORBITAL PURGE INITIATED. END OF TRANSMISSION.',
     duration: 18, hazards: ['laser', 'asteroid'], challenge: { kind: 'emp', goal: 2, label: 'TRIGGER 2 EMP BLASTS', reward: 600 },
     fogColor: [0.056, 0.018, 0.028], keyColor: [1.0, 0.82, 0.56], rimColor: [1.0, 0.20, 0.22], starColor: [1.0, 0.92, 0.84], planetTint: [1.0, 0.22, 0.18]
+  },
+  {
+    name: '09 // VOID RIFT', objective: 'OBJ: HUNT THE VOID LEVIATHAN',
+    char: 'wraith', text: 'Sovereign tore open a subspace rift! A Void Leviathan is stalking the outer perimeter!',
+    bossType: 'leviathan', bossName: 'VOID LEVIATHAN // RIFT STALKER', bossHp: 1480, bossChar: 'wraith',
+    bossLine: 'Watch those twin violet wings—trigger Chrono Field [T] to slow its 5-way void volleys!',
+    duration: 24, hazards: ['laser', 'asteroid'], challenge: { kind: 'kills', goal: 12, label: 'DESTROY 12 HOSTILES', reward: 650 },
+    fogColor: [0.040, 0.018, 0.068], keyColor: [0.85, 0.72, 1.0], rimColor: [0.72, 0.30, 1.0], starColor: [0.92, 0.84, 1.0], planetTint: [0.65, 0.28, 0.95]
+  },
+  {
+    name: '10 // TITANIUM GRAVEYARD', objective: 'OBJ: CLEAR SALVAGE HULK & CARRIER',
+    char: 'soren', text: 'Abandoned dreadnought hulls ahead! Shatter asteroids and take down the Omega Carrier!',
+    bossType: 'carrier', bossName: 'OMEGA CARRIER // SALVAGE HULK', bossHp: 1650, bossChar: 'soren',
+    bossLine: 'Use Plasma Vortex [6] or Arc Coil [5] to sweep its escort drones!',
+    duration: 24, hazards: ['asteroid', 'laser'], challenge: { kind: 'asteroids', goal: 4, label: 'SHATTER 4 ASTEROIDS', reward: 700 },
+    fogColor: [0.030, 0.036, 0.046], keyColor: [0.96, 0.88, 0.76], rimColor: [0.22, 0.86, 0.96], starColor: [0.90, 0.94, 1.0], planetTint: [0.55, 0.65, 0.82]
+  },
+  {
+    name: '11 // QUANTUM CITADEL', objective: 'OBJ: SHATTER THE CHRONO NEXUS',
+    char: 'helios', text: 'The Quantum Citadel warps incoming fire. Choose your tactical doctrine before engaging the Nexus!',
+    bossType: 'nexus', bossName: 'CHRONO NEXUS // CITADEL CORE', bossHp: 1850, bossChar: 'helios',
+    bossLine: 'Rotating crystalline core detected—aim center-mass and unleash Hyper-Beam [B]!',
+    duration: 22, hazards: ['laser', 'asteroid'], challenge: { kind: 'rings', goal: 3, label: 'PASS 3 WARP RINGS', reward: 780 },
+    choices: [
+      { id: 'overclock', label: 'CHRONO OVERCLOCK', desc: '+30% weapon damage this sector' },
+      { id: 'fortify',   label: 'QUANTUM ARMOR',    desc: 'Full shield + hull boost & +150 CR' }
+    ],
+    fogColor: [0.014, 0.048, 0.072], keyColor: [0.76, 0.96, 1.0], rimColor: [0.18, 0.95, 0.86], starColor: [0.80, 0.98, 1.0], planetTint: [0.22, 0.88, 0.94]
+  },
+  {
+    name: '12 // OMEGA SINGULARITY', objective: 'OBJ: ANNIHILATE AETHER OMEGA',
+    char: 'vera', text: 'This is the true heart of the Sovereign network. End Aether Omega once and for all, Pilot!',
+    bossType: 'sovereign', bossName: 'AETHER OMEGA // APEX OVERMIND', bossHp: 2250, bossChar: 'sovereign',
+    bossLine: 'OMEGA PROTOCOL ENGAGED. YOU CANNOT ESCAPE THE SINGULARITY.',
+    duration: 20, hazards: ['laser', 'asteroid'], challenge: { kind: 'kills', goal: 14, label: 'DESTROY 14 HOSTILES', reward: 1000 },
+    fogColor: [0.064, 0.014, 0.038], keyColor: [1.0, 0.78, 0.54], rimColor: [1.0, 0.24, 0.36], starColor: [1.0, 0.88, 0.88], planetTint: [1.0, 0.18, 0.28]
   }
 ];
 
@@ -249,6 +290,8 @@ class AetherDriftGame {
     this.ribs = Array.from({ length: 14 }, (_, i) => ({ z: -i * 28, rot: i * 0.18 }));
     this.wingmanTimer = 0;
     this.aegisTimer = 0;
+    this.droneTimer = 0;
+    this.chronoTime = 0;
     this.tutorialStep = -1;
     this.tutorialTimer = 0;
     this.sectorElapsed = 0;
@@ -332,10 +375,11 @@ class AetherDriftGame {
         magnetMod:     { owned: false, active: true },
         aegisBarrier:  { owned: false, active: true },
         novaShield:    { owned: false, active: true },
-        overdriveCore: { owned: false, active: true }
+        overdriveCore: { owned: false, active: true },
+        droneSwarm:    { owned: false, active: true }
       },
       settings: { autoFire: false, gfx: 'high', haptics: true, sens: 1.0 },
-      upgrades: { weapon: 0, crit: 0, shield: 0, shieldBoost: 0, hull: 0, nanites: 0, boost: 0, missile: 0, missileCap: 0, emp: 0, overcharge: 0, roll: 0, salvage: 0 },
+      upgrades: { weapon: 0, crit: 0, shield: 0, shieldBoost: 0, hull: 0, nanites: 0, boost: 0, missile: 0, missileCap: 0, emp: 0, chrono: 0, vampire: 0, overcharge: 0, roll: 0, salvage: 0 },
       scores: []
     };
   }
@@ -401,7 +445,7 @@ class AetherDriftGame {
         <div class="pilot-row ${isActive ? 'active' : ''}">
           <div class="pilot-meta">
             <span class="pilot-name">${safeName}</span>
-            <span class="pilot-sub">${sum.cr.toLocaleString()} CR · ${sum.xp.toLocaleString()} XP · ${sum.stars}/24 ★</span>
+            <span class="pilot-sub">${sum.cr.toLocaleString()} CR · ${sum.xp.toLocaleString()} XP · ${sum.stars}/36 ★</span>
           </div>
           <div class="pilot-row-actions">${actions}</div>
         </div>
@@ -503,7 +547,7 @@ class AetherDriftGame {
       x: 0, y: 0, z: 0, vx: 0, vy: 0, roll: 0, pitch: 0, yaw: 0,
       hull: maxHull, maxHull, shield: maxShield, maxShield, shieldDelay: 0,
       boost: 100, boosting: false, hyper: 0,
-      fireCd: 0, missileCd: 0, empCd: 0, rollCd: 0, barrelRollTime: 0, invuln: 0
+      fireCd: 0, missileCd: 0, empCd: 0, chronoCd: 0, rollCd: 0, barrelRollTime: 0, invuln: 0
     };
   }
 
@@ -532,6 +576,7 @@ class AetherDriftGame {
       hyper: document.getElementById('hud-hyper'),
       weapon: document.getElementById('hud-weapon'),
       emp: document.getElementById('hud-emp'),
+      chrono: document.getElementById('hud-chrono'),
       missiles: document.getElementById('hud-missiles'),
       roll: document.getElementById('hud-roll'),
       auto: document.getElementById('hud-auto'),
@@ -764,6 +809,8 @@ class AetherDriftGame {
     document.getElementById('touch-missile').addEventListener('touchstart', (e) => { e.preventDefault(); this._fireMissiles(); }, { passive: false });
     document.getElementById('touch-roll').addEventListener('touchstart', (e) => { e.preventDefault(); this._triggerBarrelRoll(); }, { passive: false });
     document.getElementById('touch-hyper').addEventListener('touchstart', (e) => { e.preventDefault(); this._fireHyperBeam(); }, { passive: false });
+    const touchChrono = document.getElementById('touch-chrono');
+    if (touchChrono) touchChrono.addEventListener('touchstart', (e) => { e.preventDefault(); this._fireChronoField(); }, { passive: false });
     document.getElementById('touch-weapon').addEventListener('touchstart', (e) => { e.preventDefault(); this._cycleWeapon(); }, { passive: false });
 
     // v12 UX Controls
@@ -1036,6 +1083,7 @@ class AetherDriftGame {
         if (e.code === 'KeyE') this._fireMissiles();
         if (e.code === 'KeyX' || e.code === 'KeyG') this._fireEMP();
         if (e.code === 'KeyB' || e.code === 'KeyR') this._fireHyperBeam();
+        if (e.code === 'KeyT') this._fireChronoField();
         if (e.code === 'KeyZ') this._toggleModuleInFlight('autoAim');
         if (e.code === 'KeyV') this._toggleModuleInFlight('autoMissile');
         if (e.code === 'Digit1') this._selectWeapon('twin');
@@ -1413,6 +1461,20 @@ class AetherDriftGame {
     this.profile.scores.sort((a, b) => b.score - a.score);
     this.profile.scores = this.profile.scores.slice(0, 5);
     this._saveProfile();
+    if (finalScore > 0 && typeof fetch === 'function') {
+      fetch('/api/leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          callsign: this._getActivePilot()?.callsign || 'VANGUARD',
+          ship: SHIP_SPECS[this.selectedShip].name,
+          diff: this.difficulty,
+          mode: this.gameMode,
+          sector: this.sectorIndex + 1,
+          score: finalScore
+        })
+      }).catch(() => {});
+    }
 
     const grade = victory || finalScore >= 18000 ? 'S' : finalScore >= 9000 ? 'A' : finalScore >= 3500 ? 'B' : 'C';
     this.els.debriefGrade.textContent = grade;
@@ -1432,6 +1494,15 @@ class AetherDriftGame {
     this.els.leaderboard.innerHTML = list.length
       ? list.map((it, i) => `<li><span>#${i + 1} ${it.ship}</span><strong>${it.score.toLocaleString()}</strong></li>`).join('')
       : '<li><span>NO SORTIES LOGGED</span><strong>—</strong></li>';
+    if (typeof fetch === 'function') {
+      fetch('/api/leaderboard').then((r) => r.ok ? r.json() : null).then((data) => {
+        if (data && data.mode === 'neon' && Array.isArray(data.scores) && data.scores.length) {
+          this.els.leaderboard.innerHTML = data.scores.slice(0, 5)
+            .map((it, i) => `<li><span>#${i + 1} ${String(it.callsign || '').replace(/[<>&]/g, '')} · ${String(it.ship || '').replace(/[<>&]/g, '')}</span><strong>${Number(it.score || 0).toLocaleString()}</strong></li>`)
+            .join('');
+        }
+      }).catch(() => {});
+    }
   }
 
   _triggerBarrelRoll() {
@@ -1473,6 +1544,16 @@ class AetherDriftGame {
         if (e.hp <= 0) this._destroyEnemy(i);
       }
     }
+  }
+
+  _fireChronoField() {
+    if (this.player.chronoCd > 0) return;
+    const lv = this.profile.upgrades.chrono || 0;
+    this.player.chronoCd = Math.max(7.0, 16.0 - lv * 2.0);
+    this.chronoTime = 4.0 + lv * 0.6;
+    this._spawnPopup(this.player.x, this.player.y + 2.0, this.player.z, 'CHRONO FIELD!', '#38bdf8');
+    this.audio.playEMP(); this._haptic(25);
+    this._awardMedal('chrono_master');
   }
 
   _firePrimary() {
@@ -1597,7 +1678,7 @@ class AetherDriftGame {
     const loopMult = 1 + Math.floor(this.sectorIndex / SECTORS.length) * 0.45;
     this.bossActive = true;
     const hp = Math.round(s.bossHp * loopMult * d.enemyHp);
-    const radiusMap = { turret: 4.5, carrier: 6.2, cruiser: 7.4, sovereign: 9.2 };
+    const radiusMap = { turret: 4.5, carrier: 6.2, cruiser: 7.4, leviathan: 7.8, nexus: 7.2, sovereign: 9.2 };
     this.bossEntity = { id: this.nextId++, type: s.bossType, isBoss: true, x: 0, y: 2, z: -260, targetZ: -86, phase: 0, hp, maxHp: hp, radius: radiusMap[s.bossType] || 7.0, fireCd: 1.1, spawnMinionCd: 5.0 };
     this.enemies.push(this.bossEntity);
     this.els.bossTitle.textContent = s.bossName;
@@ -1684,6 +1765,19 @@ class AetherDriftGame {
       }
     }
 
+    // Interceptor Drone Swarm Module!
+    if (this.profile.modules.droneSwarm?.owned && this.profile.modules.droneSwarm?.active) {
+      this.droneTimer -= dt;
+      if (this.droneTimer <= 0 && this.enemies.length) {
+        this.droneTimer = 3.5;
+        const target = this.enemies[0];
+        this.missiles.push({ x: p.x - 2.4, y: p.y + 1.2, z: p.z, vx: -12, vy: 8, vz: -125, dmg: 34, target, life: 3.5 });
+        this.missiles.push({ x: p.x + 2.4, y: p.y + 1.2, z: p.z, vx: 12, vy: 8, vz: -125, dmg: 34, target, life: 3.5 });
+      }
+    }
+
+    if (this.chronoTime > 0) this.chronoTime = Math.max(0, this.chronoTime - dt);
+
     const wantsBoost = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.touchState.boosting || gp?.boost);
     const boostRecharge = 14 * (1 + (this.profile.upgrades.boost || 0) * 0.2);
     if (wantsBoost && p.boost > 2) { p.boosting = true; p.boost = Math.max(0, p.boost - 30 * dt); }
@@ -1713,7 +1807,7 @@ class AetherDriftGame {
     p.yaw += (-p.vx * 0.008 - p.yaw) * Math.min(1, dt * 10);
 
     p.fireCd = Math.max(0, p.fireCd - dt); p.missileCd = Math.max(0, p.missileCd - dt);
-    p.empCd = Math.max(0, p.empCd - dt); p.rollCd = Math.max(0, p.rollCd - dt); p.invuln = Math.max(0, p.invuln - dt);
+    p.empCd = Math.max(0, p.empCd - dt); p.chronoCd = Math.max(0, p.chronoCd - dt); p.rollCd = Math.max(0, p.rollCd - dt); p.invuln = Math.max(0, p.invuln - dt);
 
     this.hitFlash = Math.max(0, this.hitFlash - dt * 5);
     this.damageFlash = Math.max(0, this.damageFlash - dt * 2.5);
@@ -1888,28 +1982,30 @@ class AetherDriftGame {
       if (remove) this.missiles.splice(i, 1);
     }
 
+    const eDt = this.chronoTime > 0 ? dt * 0.35 : dt;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
-      const e = this.enemies[i]; e.phase += dt * 2.2;
+      const e = this.enemies[i]; e.phase += eDt * 2.2;
       if (e.isBoss) {
-        if (e.z < e.targetZ) e.z += 44 * dt;
-        e.x = Math.sin(e.phase * 0.45) * 15; e.y = 2 + Math.cos(e.phase * 0.65) * 5.2;
+        if (e.z < e.targetZ) e.z += 44 * eDt;
+        const amp = e.type === 'leviathan' ? 20 : 15;
+        e.x = Math.sin(e.phase * 0.45) * amp; e.y = 2 + Math.cos(e.phase * 0.65) * 5.2;
         if (e.hp < e.maxHp * 0.5 && Math.random() < 0.08) this._spawnExplosion(e.x + (Math.random() - 0.5) * 6, e.y + (Math.random() - 0.5) * 3, e.z + 2, [1, 0.5, 0.1], 2, 0.5);
-        if (e.type === 'carrier' || e.type === 'sovereign') {
-          e.spawnMinionCd -= dt;
+        if (e.type === 'carrier' || e.type === 'sovereign' || e.type === 'nexus') {
+          e.spawnMinionCd -= eDt;
           if (e.spawnMinionCd <= 0) {
             e.spawnMinionCd = e.type === 'sovereign' ? 4.2 : 5.5;
             this.enemies.push({ id: this.nextId++, type: 'vanguard', isBoss: false, x: e.x + (Math.random() - 0.5) * 8, y: e.y - 2, z: e.z + 4, baseX: e.x, phase: Math.random() * 6, hp: 28, maxHp: 28, radius: 2.5, fireCd: 1.4, speed: 46 });
           }
         }
-      } else if (e.type === 'vanguard') { e.z += (e.speed + forwardSpeed * 0.4) * dt; e.x = e.baseX + Math.sin(e.phase) * 9.5; e.y += Math.cos(e.phase * 0.7) * 4.2 * dt; }
-      else e.z += (e.speed + forwardSpeed * 0.35) * dt;
+      } else if (e.type === 'vanguard') { e.z += (e.speed + forwardSpeed * 0.4) * eDt; e.x = e.baseX + Math.sin(e.phase) * 9.5; e.y += Math.cos(e.phase * 0.7) * 4.2 * eDt; }
+      else e.z += (e.speed + forwardSpeed * 0.35) * eDt;
 
-      e.fireCd -= dt;
+      e.fireCd -= eDt;
       if (e.fireCd <= 0 && e.z < -22 && e.z > -220) {
         const dx = p.x - e.x, dy = p.y - e.y, dz = p.z - e.z, l = Math.hypot(dx, dy, dz) || 1, spd = e.isBoss ? 106 : 88;
-        const spread = e.type === 'sovereign' ? [-5.5, -2.5, 0, 2.5, 5.5] : e.isBoss ? [-3.5, 0, 3.5] : [0];
+        const spread = (e.type === 'sovereign' || e.type === 'leviathan' || e.type === 'nexus') ? [-5.5, -2.5, 0, 2.5, 5.5] : e.isBoss ? [-3.5, 0, 3.5] : [0];
         for (const off of spread) this.enemyBullets.push({ x: e.x + off, y: e.y, z: e.z + 2.5, vx: (dx / l) * spd, vy: (dy / l) * spd, vz: (dz / l) * spd, life: 3.5 });
-        e.fireCd = e.type === 'sovereign' ? 0.95 : e.isBoss ? 1.2 : 1.75;
+        e.fireCd = (e.type === 'sovereign' || e.type === 'nexus') ? 0.95 : e.isBoss ? 1.2 : 1.75;
       }
       if (Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < e.radius + 1.8) {
         this._damagePlayer(24);
@@ -1919,7 +2015,7 @@ class AetherDriftGame {
     }
 
     for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
-      const eb = this.enemyBullets[i]; eb.x += eb.vx * dt; eb.y += eb.vy * dt; eb.z += eb.vz * dt; eb.life -= dt;
+      const eb = this.enemyBullets[i]; eb.x += eb.vx * eDt; eb.y += eb.vy * eDt; eb.z += eb.vz * eDt; eb.life -= eDt;
       if (Math.hypot(eb.x - p.x, eb.y - p.y, eb.z - p.z) < 2.2) {
         const aegisReady = this.profile.modules.aegisBarrier?.owned && this.profile.modules.aegisBarrier?.active && this.aegisTimer <= 0;
         if (p.invuln > 0) {
@@ -1955,13 +2051,19 @@ class AetherDriftGame {
     this.kills += 1; this.sectorKills += 1; this.profile.totalKills = (this.profile.totalKills || 0) + 1;
     const odMult = this.profile.modules.overdriveCore?.owned && this.profile.modules.overdriveCore?.active ? 2.0 : 1.0;
     this.combo = Math.min(12.0, this.combo + 0.3); this.maxCombo = Math.max(this.maxCombo, this.combo); this.comboTimer = 6.5 * odMult;
+    const vamp = this.profile.upgrades.vampire || 0;
+    if (vamp > 0) {
+      this.player.shield = Math.min(this.player.maxShield, this.player.shield + vamp * 3);
+      this.player.hull = Math.min(this.player.maxHull, this.player.hull + vamp * 2);
+    }
     this._awardMedal('first_blood');
     if (this.profile.totalKills >= 25) this._awardMedal('ace_pilot');
     if (this.combo >= 4.0) this._awardMedal('combo_king');
 
     if (e.isBoss) {
       this._awardMedal('boss_slayer'); this.hitStop = 0.08; this._haptic([80, 40, 120]);
-      const bossCr = 320 + this.sectorIndex * 80;
+      if (this.sectorIndex === 7) this._awardMedal('hero_helios');
+      const bossCr = 380 + this.sectorIndex * 90;
       this.score += 4500 * this.combo; this.runCredits += bossCr; this.runXp += 260;
       this._spawnPopup(e.x, e.y, e.z, `+${bossCr} CR · BOSS CLEAR`, '#34d399');
       this._spawnExplosion(e.x, e.y, e.z, [1.0, 0.55, 0.14], 45, 2.3); this.audio.playExplosion(1.8);
@@ -1990,7 +2092,7 @@ class AetherDriftGame {
       this._saveProfile();
       this.sectorElapsed = 0;
 
-      if (this.sectorIndex >= SECTORS.length - 1 && this.gameMode !== 'endless') { this._awardMedal('hero_helios'); this._endGame(true); return; }
+      if (this.sectorIndex >= SECTORS.length - 1 && this.gameMode !== 'endless') { this._awardMedal('omega_victor'); this._endGame(true); return; }
       this._enterSector(this.sectorIndex + 1, true, this.gameMode !== 'bossrush');
       if (this.gameMode === 'bossrush') this._spawnBoss();
     } else {
@@ -2051,6 +2153,9 @@ class AetherDriftGame {
     this.els.hyper.textContent = p.hyper >= 100 ? 'READY!' : `${Math.floor(p.hyper)}%`;
     if (this.els.hyperBadge) this.els.hyperBadge.classList.toggle('hidden', p.hyper < 100);
     this.els.emp.textContent = p.empCd > 0 ? `${p.empCd.toFixed(1)}S` : 'READY';
+    if (this.els.chrono) {
+      this.els.chrono.textContent = this.chronoTime > 0 ? 'ACTIVE!' : p.chronoCd > 0 ? `${p.chronoCd.toFixed(1)}S` : 'READY';
+    }
     this.els.missiles.textContent = p.missileCd > 0 ? `${p.missileCd.toFixed(1)}S` : 'READY';
     this.els.roll.textContent = p.rollCd > 0 ? `${p.rollCd.toFixed(1)}S` : 'READY';
     const aa = this.profile.modules.autoAim?.owned && this.profile.modules.autoAim?.active;

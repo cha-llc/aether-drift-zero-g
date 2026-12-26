@@ -313,6 +313,33 @@ export const Meshes = {
     return g.build();
   },
 
+  leviathan() {
+    const g = new GeoBuilder();
+    const dark = [0.14, 0.12, 0.24], violet = [0.68, 0.26, 0.96], glow = [0.22, 0.92, 1.0];
+    g.box(0, 0, 0, 4.4, 2.4, 8.6, dark);
+    g.box(0, 1.3, -0.4, 2.4, 0.9, 5.2, violet);
+    g.box(0, 0, 4.4, 1.8, 1.4, 0.5, glow);
+    for (const s of [-1, 1]) {
+      g.box(s * 5.2, 0.3, 0.5, 5.8, 0.8, 3.4, dark);
+      g.box(s * 8.2, -0.2, 1.8, 1.4, 3.2, 4.8, violet);
+      g.box(s * 8.2, -0.2, 4.3, 0.8, 1.8, 0.3, glow);
+    }
+    return g.build();
+  },
+
+  nexus() {
+    const g = new GeoBuilder();
+    const core = [0.14, 0.22, 0.32], crystal = [0.22, 0.92, 1.0], amber = [1.0, 0.65, 0.14];
+    g.icoSphere(3.2, 1, crystal, core, 0.12);
+    g.box(0, 0, 0, 10.5, 0.9, 1.4, core);
+    g.box(0, 0, 0, 0.9, 10.5, 1.4, core);
+    for (const s of [-1, 1]) {
+      g.box(s * 5.2, 0, 0, 1.6, 2.4, 2.4, amber);
+      g.box(0, s * 5.2, 0, 2.4, 1.6, 2.4, amber);
+    }
+    return g.build();
+  },
+
   asteroid() {
     const g = new GeoBuilder();
     g.icoSphere(2.8, 1, [0.34, 0.36, 0.40], [0.24, 0.26, 0.30], 0.22);
