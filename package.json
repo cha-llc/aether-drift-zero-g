@@ -1,0 +1,8 @@
+{
+  "name": "aether-drift-zero-g",
+  "version": "5.16.0",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  }
+}
