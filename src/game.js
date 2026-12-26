@@ -15,7 +15,9 @@ import { Engine3D } from './engine3d.js';
 import { SoundSynth } from './audio.js';
 import { TrackPlayer } from './tracks.js';
 import { BOSS_DOSSIERS, SECTOR_BOSS_DOSSIER_IDS, COOP_MISSIONS } from './lore.js';
-import { CoopClient } from './coop.js';
+import { CoopClient, reconcileBossState } from './coop.js';
+
+const CLOUD_SESSION_PREFIX = 'aether_drift_cloud_session_v1__';
 
 const SHIP_SPECS = {
   kestrel: { name: 'VX-09 KESTREL', mesh: 'kestrel', speed: 34, maxHull: 100, maxShield: 60,  missiles: 2, defaultWpn: 'twin' },
@@ -281,12 +283,16 @@ class AetherDriftGame {
     this.startSector = 0;
     this.cameraMode = 'chase';
     this.sectorChoice = null;
-    this.isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    this.isTouchDevice = ('ontouchstart' in window)
+      || navigator.maxTouchPoints > 0
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      || Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     this.dailyMod = DAILY_MODS[new Date().getDate() % DAILY_MODS.length];
+    this.engine.setQuality(this.profile.settings?.gfx || 'high');
 
     this.keys = {};
     this.mouse = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5, down: false };
-    this.touchState = { active: false, startX: 0, startY: 0, dx: 0, dy: 0, firing: false, boosting: false };
+    this.touchState = { active: false, padTouchId: null, startX: 0, startY: 0, dx: 0, dy: 0, firing: false, fireIds: new Set(), boosting: false, boostIds: new Set() };
 
     this.player = this._createPlayer();
     this.enemies = []; this.bullets = []; this.enemyBullets = [];
@@ -303,13 +309,16 @@ class AetherDriftGame {
     this.teamOverdriveTime = 0;
     this.linkBeamTime = 0;
     this.linkCd = 0; this.domeCd = 0; this.pulseCd = 0;
+    this.downedTime = 0; this.aiReviveUsed = false;
+    this.bossSyncTimer = 0; this.appliedBossSeq = 0;
     this.lastLocalBossHitAt = 0; this.lastPeerBossHitAt = 0;
     this.aiMate = { x: 7.5, y: 1.0, z: 0, roll: 0, fireCd: 0 };
     this.coop = new CoopClient({
       callsign: this._getActivePilot()?.callsign || 'VANGUARD',
       onEvent: (ev) => this._handleCoopEvent(ev),
       onRooms: (rooms) => this._renderCoopRooms(rooms),
-      onStatus: (text) => this._syncCoopStatusUI(text)
+      onStatus: (text) => this._syncCoopStatusUI(text),
+      onBossState: (bs) => this._handleRemoteBossState(bs)
     });
     this.tutorialStep = -1;
     this.tutorialTimer = 0;
@@ -429,8 +438,134 @@ class AetherDriftGame {
     if (cur) { cur.lastSeen = Date.now(); this._savePilotList(); }
   }
 
+  _cloudSessionKey(id = this.activePilotId) {
+    return `${CLOUD_SESSION_PREFIX}${id || 'pilot_1'}`;
+  }
+
+  _loadCloudSession(id = this.activePilotId) {
+    try {
+      const s = JSON.parse(localStorage.getItem(this._cloudSessionKey(id)) || 'null');
+      return s && s.token ? s : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  _saveCloudSession(session, id = this.activePilotId) {
+    try {
+      if (session) localStorage.setItem(this._cloudSessionKey(id), JSON.stringify(session));
+      else localStorage.removeItem(this._cloudSessionKey(id));
+    } catch (_) {}
+  }
+
+  _syncCloudUI(msg = '') {
+    const sess = this._loadCloudSession();
+    const badge = document.getElementById('cloud-status-badge');
+    const syncBtn = document.getElementById('btn-cloud-sync');
+    const outBtn = document.getElementById('btn-cloud-logout');
+    const msgEl = document.getElementById('cloud-msg');
+    if (badge) {
+      badge.textContent = sess ? `LINKED · v${sess.version || 1}` : 'LOCAL ONLY';
+      badge.className = sess ? 'chip accent-emerald' : 'chip';
+    }
+    if (syncBtn) syncBtn.classList.toggle('hidden', !sess);
+    if (outBtn) outBtn.classList.toggle('hidden', !sess);
+    if (msgEl && msg !== undefined) msgEl.textContent = msg;
+  }
+
+  async _cloudAuth(action) {
+    const pin = (document.getElementById('cloud-pin-input')?.value || '').trim();
+    const callsign = this._getActivePilot()?.callsign || 'VANGUARD';
+    if (pin.length < 4) { this._syncCloudUI('PIN must be 4+ characters.'); return; }
+    this._syncCloudUI(action === 'register' ? 'Registering...' : 'Signing in...');
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, callsign, pin, profile: action === 'register' ? this.profile : undefined })
+      });
+      const data = await res.json();
+      if (data?.mode === 'local') {
+        this._syncCloudUI('Cloud DB not configured yet — saved locally.');
+        return;
+      }
+      if (!res.ok || !data?.token) {
+        this._syncCloudUI(data?.error || 'Cloud sign-in failed.');
+        return;
+      }
+      this._saveCloudSession({ callsign: data.callsign, token: data.token, version: data.version || 1 });
+      if (action === 'login' && data.profile && typeof data.profile === 'object' && Object.keys(data.profile).length) {
+        this.profile = { ...this._defaultProfile(650, 0), ...data.profile };
+        this._saveProfile();
+        this._refreshHangarAfterPilotChange();
+      }
+      const pinEl = document.getElementById('cloud-pin-input');
+      if (pinEl) pinEl.value = '';
+      this._syncCloudUI(action === 'register' ? `Registered ${data.callsign} in Neon.` : `Loaded ${data.callsign} (v${data.version || 1}).`);
+    } catch (_) {
+      this._syncCloudUI('Offline — local save active.');
+    }
+  }
+
+  async _cloudSyncNow() {
+    const sess = this._loadCloudSession();
+    if (!sess) return;
+    this._syncCloudUI('Syncing...');
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sess.token}` },
+        body: JSON.stringify({
+          action: 'save',
+          callsign: sess.callsign,
+          expectedVersion: sess.version || 1,
+          profile: this.profile
+        })
+      });
+      const data = await res.json();
+      if (data?.mode === 'local') { this._syncCloudUI('Cloud DB unconfigured — local save kept.'); return; }
+      if (res.status === 409) {
+        this._syncCloudUI('Cloud version conflict — sign in again to pull latest.');
+        return;
+      }
+      if (res.status === 401) {
+        this._saveCloudSession(null);
+        this._syncCloudUI('Session expired — please sign in again.');
+        return;
+      }
+      if (!res.ok) { this._syncCloudUI(data?.error || 'Sync failed.'); return; }
+      this._saveCloudSession({ ...sess, version: data.version || (sess.version + 1) });
+      this._syncCloudUI(`Synced cloud save (v${data.version}).`);
+    } catch (_) {
+      this._syncCloudUI('Offline — local save kept.');
+    }
+  }
+
+  async _cloudLogout() {
+    const sess = this._loadCloudSession();
+    if (sess) {
+      try {
+        await fetch('/api/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sess.token}` },
+          body: JSON.stringify({ action: 'logout' })
+        });
+      } catch (_) {}
+    }
+    this._saveCloudSession(null);
+    this._syncCloudUI('Signed out — local save active.');
+  }
+
+  _refreshHangarAfterPilotChange() {
+    this._renderModules(); this._renderLiveries(); this._renderUpgrades();
+    this._renderBossDossiers(); this._renderMedals(); this._renderLeaderboard();
+    this._syncRankHeader(); this._syncEclipseCard(); this._syncQuickLaunch();
+    this._syncSectorBest(); this._syncOptionLabels();
+  }
+
   _openPilotModal() {
     this._renderPilotList();
+    this._syncCloudUI('');
     const modal = document.getElementById('pilot-screen');
     if (modal) modal.classList.remove('hidden');
     const inp = document.getElementById('pilot-new-input');
@@ -633,6 +768,9 @@ class AetherDriftGame {
       sectorSelect: document.getElementById('sector-select'),
       weaponSummary: document.getElementById('weapon-summary'),
       touchControls: document.getElementById('touch-controls'),
+      touchCoopActions: document.getElementById('touch-coop-actions'),
+      downedBanner: document.getElementById('downed-banner'),
+      downedTimer: document.getElementById('downed-timer'),
       btnMute: document.getElementById('btn-mute'),
       btnMusic: document.getElementById('btn-music'),
       btnCam: document.getElementById('btn-cam'),
@@ -799,7 +937,10 @@ class AetherDriftGame {
       this._saveProfile(); this._syncOptionLabels();
     });
     this.els.optGfx.addEventListener('click', () => {
-      this.profile.settings.gfx = this.profile.settings.gfx === 'high' ? 'low' : 'high';
+      const order = ['high', 'balanced', 'low'];
+      const cur = order.indexOf(this.profile.settings.gfx);
+      this.profile.settings.gfx = order[(cur + 1) % order.length];
+      this.engine.setQuality(this.profile.settings.gfx);
       this._saveProfile(); this._syncOptionLabels();
     });
     this.els.optHaptics.addEventListener('click', () => {
@@ -817,18 +958,11 @@ class AetherDriftGame {
       else document.exitFullscreen?.().catch(() => {});
     });
 
-    // Touch controls with visual thumbstick knob
+    // Touch controls with true multi-touch identifier tracking & visual thumbstick knob (iPad + mobile)
     if (this.isTouchDevice) this.els.touchControls.classList.remove('hidden');
     const pad = document.getElementById('touch-pad');
     const knob = document.getElementById('touch-knob');
-    pad.addEventListener('touchstart', (e) => {
-      e.preventDefault(); this.audio.unlock(); this.tracks.unlock(); this._hideAudioPill();
-      const t = e.changedTouches[0];
-      this.touchState.active = true; this.touchState.startX = t.clientX; this.touchState.startY = t.clientY;
-    }, { passive: false });
-    pad.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      const t = e.changedTouches[0];
+    const updatePadFromTouch = (t) => {
       const sens = this.profile.settings.sens || 1.0;
       this.touchState.dx = Math.max(-1, Math.min(1, ((t.clientX - this.touchState.startX) / 48) * sens));
       this.touchState.dy = Math.max(-1, Math.min(1, (-(t.clientY - this.touchState.startY) / 48) * sens));
@@ -837,28 +971,100 @@ class AetherDriftGame {
       }
       this.mouse.x = window.innerWidth * 0.5 + this.touchState.dx * window.innerWidth * 0.3;
       this.mouse.y = window.innerHeight * 0.5 - this.touchState.dy * window.innerHeight * 0.3;
+    };
+    const findTouch = (list, id) => {
+      for (let i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
+      return null;
+    };
+    const unlockAllAudio = () => {
+      this.audio.unlock();
+      this.tracks.unlock();
+      this._hideAudioPill();
+    };
+    pad.addEventListener('touchstart', (e) => {
+      e.preventDefault(); unlockAllAudio();
+      if (this.touchState.padTouchId !== null) return;
+      const t = e.changedTouches[0];
+      this.touchState.padTouchId = t.identifier;
+      this.touchState.active = true;
+      this.touchState.startX = t.clientX;
+      this.touchState.startY = t.clientY;
     }, { passive: false });
-    const endPad = () => {
+    pad.addEventListener('touchmove', (e) => {
+      if (this.touchState.padTouchId === null) return;
+      const t = findTouch(e.changedTouches, this.touchState.padTouchId) || findTouch(e.touches, this.touchState.padTouchId);
+      if (!t) return;
+      e.preventDefault();
+      updatePadFromTouch(t);
+    }, { passive: false });
+    const endPad = (e) => {
+      if (this.touchState.padTouchId !== null && e?.changedTouches) {
+        const match = findTouch(e.changedTouches, this.touchState.padTouchId);
+        if (!match) return;
+      }
+      this.touchState.padTouchId = null;
       this.touchState.active = false; this.touchState.dx = 0; this.touchState.dy = 0;
       if (knob) knob.style.transform = 'translate(-50%, -50%)';
     };
     pad.addEventListener('touchend', endPad); pad.addEventListener('touchcancel', endPad);
 
-    const bindHold = (id, key) => {
+    const bindHold = (id, key, idSetKey) => {
       const el = document.getElementById(id);
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); this.audio.unlock(); this.tracks.unlock(); this._hideAudioPill(); this.touchState[key] = true; }, { passive: false });
-      el.addEventListener('touchend', () => { this.touchState[key] = false; });
-      el.addEventListener('touchcancel', () => { this.touchState[key] = false; });
+      if (!el) return;
+      el.addEventListener('touchstart', (e) => {
+        e.preventDefault(); unlockAllAudio();
+        for (let i = 0; i < e.changedTouches.length; i++) this.touchState[idSetKey].add(e.changedTouches[i].identifier);
+        this.touchState[key] = this.touchState[idSetKey].size > 0;
+      }, { passive: false });
+      const release = (e) => {
+        if (e?.changedTouches) {
+          for (let i = 0; i < e.changedTouches.length; i++) this.touchState[idSetKey].delete(e.changedTouches[i].identifier);
+        } else {
+          this.touchState[idSetKey].clear();
+        }
+        this.touchState[key] = this.touchState[idSetKey].size > 0;
+      };
+      el.addEventListener('touchend', release);
+      el.addEventListener('touchcancel', release);
+      el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') return;
+        unlockAllAudio(); this.touchState[key] = true;
+      });
+      el.addEventListener('pointerup', () => { if (this.touchState[idSetKey].size === 0) this.touchState[key] = false; });
+      el.addEventListener('pointercancel', () => { if (this.touchState[idSetKey].size === 0) this.touchState[key] = false; });
     };
-    bindHold('touch-fire', 'firing');
-    bindHold('touch-boost', 'boosting');
-    document.getElementById('touch-emp').addEventListener('touchstart', (e) => { e.preventDefault(); this._fireEMP(); }, { passive: false });
-    document.getElementById('touch-missile').addEventListener('touchstart', (e) => { e.preventDefault(); this._fireMissiles(); }, { passive: false });
-    document.getElementById('touch-roll').addEventListener('touchstart', (e) => { e.preventDefault(); this._triggerBarrelRoll(); }, { passive: false });
-    document.getElementById('touch-hyper').addEventListener('touchstart', (e) => { e.preventDefault(); this._fireHyperBeam(); }, { passive: false });
-    const touchChrono = document.getElementById('touch-chrono');
-    if (touchChrono) touchChrono.addEventListener('touchstart', (e) => { e.preventDefault(); this._fireChronoField(); }, { passive: false });
-    document.getElementById('touch-weapon').addEventListener('touchstart', (e) => { e.preventDefault(); this._cycleWeapon(); }, { passive: false });
+    bindHold('touch-fire', 'firing', 'fireIds');
+    bindHold('touch-boost', 'boosting', 'boostIds');
+
+    const bindTap = (id, fn) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); unlockAllAudio(); fn(); }, { passive: false });
+      el.addEventListener('click', () => { unlockAllAudio(); fn(); });
+    };
+    bindTap('touch-emp', () => this._fireEMP());
+    bindTap('touch-missile', () => this._fireMissiles());
+    bindTap('touch-roll', () => this._triggerBarrelRoll());
+    bindTap('touch-hyper', () => this._fireHyperBeam());
+    bindTap('touch-chrono', () => this._fireChronoField());
+    bindTap('touch-weapon', () => this._cycleWeapon());
+    bindTap('touch-link', () => this._fireTeamLink());
+    bindTap('touch-dome', () => this._fireTeamDome());
+    bindTap('touch-pulse', () => this._fireTeamPulse());
+    bindTap('touch-ping', () => this._sendTeamPing());
+
+    // iPadOS Safari gesture unlock & interruption recovery (preserves all approved music & SFX)
+    window.addEventListener('touchend', () => { this.audio.unlock(); this.tracks.resumeIfNeeded(); }, { passive: true });
+    window.addEventListener('pointerup', () => { this.audio.unlock(); this.tracks.resumeIfNeeded(); }, { passive: true });
+    window.addEventListener('pageshow', () => { this.tracks.resumeIfNeeded(); });
+    // Ensure touch controls remain visible if a player taps after using a Bluetooth keyboard/gamepad
+    window.addEventListener('touchstart', () => {
+      if (!this.isTouchDevice) {
+        this.isTouchDevice = true;
+        this.els.touchControls.classList.remove('hidden');
+        if (this.els.touchCoopActions && this.gameMode === 'coop') this.els.touchCoopActions.classList.remove('hidden');
+      }
+    }, { passive: true });
 
     // v12 UX Controls
     this.els.audioPill = document.getElementById('audio-pill');
@@ -893,6 +1099,9 @@ class AetherDriftGame {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.state === 'playing') {
         this.togglePause(true);
+      } else if (!document.hidden) {
+        this.audio.unlock();
+        this.tracks.resumeIfNeeded();
       }
     });
 
@@ -908,6 +1117,14 @@ class AetherDriftGame {
         if (e.key === 'Enter') { e.preventDefault(); this._createPilot(pilotInput.value); }
       });
     }
+    const btnCloudReg = document.getElementById('btn-cloud-register');
+    if (btnCloudReg) btnCloudReg.addEventListener('click', () => this._cloudAuth('register'));
+    const btnCloudLog = document.getElementById('btn-cloud-login');
+    if (btnCloudLog) btnCloudLog.addEventListener('click', () => this._cloudAuth('login'));
+    const btnCloudSync = document.getElementById('btn-cloud-sync');
+    if (btnCloudSync) btnCloudSync.addEventListener('click', () => this._cloudSyncNow());
+    const btnCloudOut = document.getElementById('btn-cloud-logout');
+    if (btnCloudOut) btnCloudOut.addEventListener('click', () => this._cloudLogout());
 
     const btnCoopLobby = document.getElementById('btn-coop-lobby');
     if (btnCoopLobby) btnCoopLobby.addEventListener('click', () => this._openCoopLobby());
@@ -1210,11 +1427,46 @@ class AetherDriftGame {
     }
   }
 
+  _handleRemoteBossState(bossState) {
+    if (this.state !== 'playing' || this.gameMode !== 'coop' || this.coop?.role === 'host') return;
+    const bosses = [];
+    if (this.bossEntity) bosses.push(this.bossEntity);
+    if (this.bossEntity2) bosses.push(this.bossEntity2);
+    if (!bosses.length) return;
+    const res = reconcileBossState(bosses, bossState, this.appliedBossSeq);
+    if (res.applied) {
+      this.appliedBossSeq = res.seq;
+      if (this.bossEntity && this.bossEntity.dead) {
+        const idx = this.enemies.indexOf(this.bossEntity);
+        if (idx >= 0) this._destroyEnemy(idx);
+      }
+      if (this.bossEntity2 && this.bossEntity2.dead) {
+        const idx = this.enemies.indexOf(this.bossEntity2);
+        if (idx >= 0) this._destroyEnemy(idx);
+      }
+    }
+  }
+
+  _reviveLocalPlayer(source = 'SQUAD PULSE') {
+    if (this.downedTime <= 0) return;
+    this.downedTime = 0;
+    this.player.hull = Math.max(this.player.hull, Math.round(this.player.maxHull * 0.5));
+    this.player.shield = this.player.maxShield;
+    this.player.invuln = 2.0;
+    if (this.els.downedBanner) this.els.downedBanner.classList.add('hidden');
+    this._spawnPopup(this.player.x, this.player.y + 2.5, this.player.z, `REVIVED (${source})!`, '#34d399');
+    this.audio.playTeamPulse();
+    this._haptic([40, 30, 60]);
+  }
+
   _handleCoopEvent(ev) {
     if (!ev) return;
     if (ev.type === 'peer_joined') {
       this._showToast('SQUAD LINKED!', `${ev.callsign || 'PARTNER'} JOINED`);
       this.audio.playTeamShield();
+      this._syncCoopStatusUI(this.coop.getStatusText());
+    } else if (ev.type === 'peer_left') {
+      this._showComms('wraith', `Wingmate disconnected (${ev.reason || 'left'}). Switching standby — launch AI or reconnect.`, 5.0);
       this._syncCoopStatusUI(this.coop.getStatusText());
     } else if (ev.type === 'start_raid' && this.state === 'hangar') {
       this.selectedRaidId = ev.raidId || this.selectedRaidId;
@@ -1240,11 +1492,15 @@ class AetherDriftGame {
       this.player.shield = Math.min(this.player.maxShield, this.player.shield + this.player.maxShield * 0.5);
       this._spawnPopup(this.player.x, this.player.y + 2, this.player.z, 'AEGIS DOME!', '#38bdf8');
       this.audio.playTeamShield();
-    } else if (ev.type === 'team_pulse' && this.state === 'playing') {
+    } else if ((ev.type === 'team_pulse' || ev.type === 'revive') && this.state === 'playing') {
       this.teamOverdriveTime = 5.0;
-      this.player.hull = Math.min(this.player.maxHull, this.player.hull + this.player.maxHull * 0.35);
-      this._spawnPopup(this.player.x, this.player.y + 2, this.player.z, 'SQUAD PULSE!', '#34d399');
-      this.audio.playTeamPulse();
+      if (this.downedTime > 0) {
+        this._reviveLocalPlayer(ev.callsign || 'SQUAD');
+      } else {
+        this.player.hull = Math.min(this.player.maxHull, this.player.hull + this.player.maxHull * 0.35);
+        this._spawnPopup(this.player.x, this.player.y + 2, this.player.z, 'SQUAD PULSE!', '#34d399');
+        this.audio.playTeamPulse();
+      }
     } else if (ev.type === 'ping') {
       this._showComms('wraith', `[${ev.callsign || 'PARTNER'}]: ${ev.msg || 'FOCUS TARGET!'}`, 4.0);
       this.audio.playCommsBeep();
@@ -1723,6 +1979,8 @@ class AetherDriftGame {
     this.els.bossBanner.classList.add('hidden');
     if (this.els.bossBanner2) this.els.bossBanner2.classList.add('hidden');
     if (this.els.squadHud) this.els.squadHud.classList.toggle('hidden', this.gameMode !== 'coop');
+    if (this.els.touchCoopActions) this.els.touchCoopActions.classList.toggle('hidden', !(this.isTouchDevice && this.gameMode === 'coop'));
+    if (this.els.downedBanner) this.els.downedBanner.classList.add('hidden');
 
     if (this.gameMode === 'daily' && this.dailyMod.wpn) this.activeWeapon = this.dailyMod.wpn;
 
@@ -1736,6 +1994,8 @@ class AetherDriftGame {
     this.hyperTime = 0; this.rapidTime = 0;
     this.teamDomeTime = 0; this.teamOverdriveTime = 0; this.linkBeamTime = 0;
     this.linkCd = 0; this.domeCd = 0; this.pulseCd = 0;
+    this.downedTime = 0; this.aiReviveUsed = false;
+    this.bossSyncTimer = 0; this.appliedBossSeq = 0;
     this.spawnTimer = 1.0; this.gateTimer = 3.2; this.hazardTimer = 3.8;
     this.lockedTarget = null;
     this.els.weapon.textContent = WEAPONS[this.activeWeapon].label;
@@ -1808,6 +2068,9 @@ class AetherDriftGame {
     this.els.debrief.classList.add('hidden'); this.els.missionScreen.classList.add('hidden');
     if (this.els.bossBanner2) this.els.bossBanner2.classList.add('hidden');
     if (this.els.squadHud) this.els.squadHud.classList.add('hidden');
+    if (this.els.touchCoopActions) this.els.touchCoopActions.classList.add('hidden');
+    if (this.els.downedBanner) this.els.downedBanner.classList.add('hidden');
+    this.downedTime = 0;
     this.els.hangar.classList.remove('hidden'); this.audio.updateEngine(false, 0);
     this.tracks.playScene('landing');
     this._syncQuickLaunch();
@@ -1843,10 +2106,15 @@ class AetherDriftGame {
     this.profile.scores.sort((a, b) => b.score - a.score);
     this.profile.scores = this.profile.scores.slice(0, 5);
     this._saveProfile();
+    if (this.els.downedBanner) this.els.downedBanner.classList.add('hidden');
+    this.downedTime = 0;
     if (finalScore > 0 && typeof fetch === 'function') {
+      const sess = this._loadCloudSession();
+      const headers = { 'Content-Type': 'application/json' };
+      if (sess?.token) headers.Authorization = `Bearer ${sess.token}`;
       fetch('/api/leaderboard', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           callsign: this._getActivePilot()?.callsign || 'VANGUARD',
           ship: SHIP_SPECS[this.selectedShip].name,
@@ -2226,6 +2494,19 @@ class AetherDriftGame {
     this.audio.tickMusic(dt, true, this.bossActive, musicMode);
 
     if (this.gameMode === 'coop' && this.coop) {
+      if (this.downedTime > 0) {
+        this.downedTime = Math.max(0, this.downedTime - dt);
+        if (this.els.downedTimer) {
+          this.els.downedTimer.textContent = `${this.downedTime.toFixed(1)}s · ${this.coop.transport === 'ai' ? 'LT. WRAITH INBOUND...' : 'AWAITING SQUAD PULSE [O]'}`;
+        }
+        if (this.coop.transport === 'ai' && !this.aiReviveUsed && this.downedTime <= 6.5) {
+          this.aiReviveUsed = true;
+          this._reviveLocalPlayer('LT. WRAITH');
+        } else if (this.downedTime <= 0) {
+          this._endGame(false);
+          return;
+        }
+      }
       if (this.coop.transport === 'ai') {
         this.aiMate.x = Math.sin(this.time * 0.9) * 14 + 4;
         this.aiMate.y = Math.cos(this.time * 1.1) * 4 + 1;
@@ -2240,12 +2521,25 @@ class AetherDriftGame {
         }
         this.coop.peer = { callsign: 'LT. WRAITH [AI]', ship: 'phantom', x: this.aiMate.x, y: this.aiMate.y, z: 0, roll: this.aiMate.roll, hullPct: 92, shieldPct: 88 };
       }
+      if (this.coop.role === 'host' && this.bossActive) {
+        this.bossSyncTimer -= dt;
+        if (this.bossSyncTimer <= 0) {
+          this.bossSyncTimer = 0.45;
+          this.coop.setBossState({
+            hpA: this.bossEntity?.hp ?? 0,
+            maxHpA: this.bossEntity?.maxHp ?? 1,
+            hpB: this.bossEntity2?.hp ?? 0,
+            maxHpB: this.bossEntity2?.maxHp ?? 1
+          });
+        }
+      }
       this.coop.tick(dt, {
         callsign: this._getActivePilot()?.callsign || 'VANGUARD',
         ship: this.selectedShip,
         x: p.x, y: p.y, z: p.z, roll: p.roll,
         hullPct: Math.round((p.hull / p.maxHull) * 100),
-        shieldPct: Math.round((p.shield / p.maxShield) * 100)
+        shieldPct: Math.round((p.shield / p.maxShield) * 100),
+        downed: this.downedTime > 0
       }, false);
     }
 
@@ -2624,6 +2918,7 @@ class AetherDriftGame {
 
   _damagePlayer(amount) {
     const p = this.player;
+    if (this.downedTime > 0) return;
     if (p.invuln > 0 || this.teamDomeTime > 0) {
       if (this.teamDomeTime > 0) this._spawnPopup(p.x, p.y + 1.5, p.z, 'DOME BLOCK!', '#38bdf8');
       return;
@@ -2654,7 +2949,18 @@ class AetherDriftGame {
     }
     p.hull = Math.max(0, p.hull - amount);
     this.audio.playShieldHit(); this._haptic(45);
-    if (p.hull <= 0) this._endGame(false);
+    if (p.hull <= 0) {
+      const canDown = this.gameMode === 'coop' && this.coop?.connected && (this.coop.transport !== 'ai' || !this.aiReviveUsed);
+      if (canDown) {
+        p.hull = 1;
+        this.downedTime = 10.0;
+        if (this.els.downedBanner) this.els.downedBanner.classList.remove('hidden');
+        this._spawnPopup(p.x, p.y + 2.5, p.z, 'DOWNED — NEED REVIVE!', '#f87171');
+        this.coop.sendEvent({ type: 'ping', msg: 'PILOT DOWNED — POP PULSE [O] TO REVIVE!' });
+      } else {
+        this._endGame(false);
+      }
+    }
   }
 
   _syncHudDOM() {

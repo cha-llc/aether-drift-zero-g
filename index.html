@@ -168,11 +168,23 @@
         <button id="btn-tutorial-skip" class="hud-btn" type="button">SKIP</button>
       </div>
 
-      <!-- Adaptive Touch Controls (Android / Touch devices) -->
+      <!-- Co-Op Downed / Revive Banner -->
+      <div id="downed-banner" class="downed-banner hidden" role="alert" aria-live="assertive">
+        <strong>HULL CRITICAL — SYSTEM DOWNED</strong>
+        <span id="downed-timer" class="tabular">10.0s · AWAITING SQUAD PULSE [O]</span>
+      </div>
+
+      <!-- Adaptive Touch Controls (iPad / Android / Touch devices) -->
       <div id="touch-controls" class="touch-controls hidden" aria-label="Touch Flight Controls">
         <div id="touch-pad" class="touch-pad">
           <div id="touch-knob" class="touch-knob"></div>
           <span class="touch-hint">DRAG TO FLY</span>
+        </div>
+        <div id="touch-coop-actions" class="touch-coop-actions hidden" aria-label="Co-Op Team Skills">
+          <button id="touch-link" class="touch-btn emerald" type="button">LINK</button>
+          <button id="touch-dome" class="touch-btn cyan" type="button">DOME</button>
+          <button id="touch-pulse" class="touch-btn emerald" type="button">PULSE</button>
+          <button id="touch-ping" class="touch-btn" type="button">PING</button>
         </div>
         <div class="touch-actions">
           <button id="touch-fire" class="touch-btn fire" type="button">FIRE</button>
@@ -192,7 +204,7 @@
       <div class="hangar-layout">
         <div class="hangar-top">
           <div>
-            <div class="brand-kicker">OPERATION: HELIOS BREACH // V5.0</div>
+            <div class="brand-kicker">OPERATION: HELIOS BREACH // V6.0</div>
             <h1>AETHER DRIFT <span class="slash">//</span> ZERO-G</h1>
             <p class="subtitle">12-sector orbital campaign · Auto-Aim &amp; Homing Pods · Chrono Field · Hyper-Beam · Wingman &amp; Drone Swarm.</p>
           </div>
@@ -327,11 +339,11 @@
           <div class="story-grid">
             <div class="story-card">
               <span class="story-tag">YOUR MISSION</span>
-              <p>Pilot your interceptor through <strong>8 hostile sectors</strong>, complete sector bonus challenges, collect Salvage Credits to upgrade your weapons and hull, and destroy the <strong>Aether Sovereign</strong> core in Sector 08.</p>
+              <p>Pilot your interceptor through <strong>12 hostile sectors</strong>, complete sector bonus challenges, collect Salvage Credits to upgrade your weapons and hull, and defeat the <strong>Aether Sovereign</strong> and beyond.</p>
             </div>
             <div class="story-card">
               <span class="story-tag">QUICK CONTROLS</span>
-              <p><strong>PC:</strong> Move with <strong>WASD</strong>, aim with <strong>Mouse</strong>, fire <strong>LMB/Space</strong>, switch weapons <strong>1–4</strong>, EMP <strong>X</strong>, Missiles <strong>RMB/E</strong>, Barrel Roll <strong>Q</strong>. Press <strong>F1</strong> anytime for full instructions.<br /><strong>Mobile:</strong> Drag the left pad to fly &amp; tap buttons or <strong>OPTIONS</strong>.</p>
+              <p><strong>PC:</strong> Move with <strong>WASD</strong>, aim with <strong>Mouse</strong>, fire <strong>LMB/Space</strong>, switch weapons <strong>1–6</strong>, EMP <strong>X</strong>, Chrono <strong>T</strong>, Missiles <strong>RMB/E</strong>, Barrel Roll <strong>Q</strong>. Press <strong>F1</strong> anytime for full instructions.<br /><strong>Mobile / iPad:</strong> Drag the left pad to fly &amp; tap buttons or <strong>OPTIONS</strong>.</p>
             </div>
           </div>
         </div>
@@ -400,8 +412,8 @@
               <li><kbd>W A S D</kbd> / <kbd>ARROWS</kbd><span>Fly ship (6-DOF)</span></li>
               <li><kbd>MOUSE</kbd><span>Aim &amp; Radar Lock-On</span></li>
               <li><kbd>LMB</kbd> / <kbd>SPACE</kbd><span>Fire Primary Weapon</span></li>
-              <li><kbd>1 2 3 4</kbd><span>Twin / Flak / Rail / Nova</span></li>
-              <li><kbd>X</kbd> / <kbd>G</kbd><span>EMP Shockwave (clear shots)</span></li>
+              <li><kbd>1 – 6</kbd><span>Twin / Flak / Rail / Nova / Arc / Vortex</span></li>
+              <li><kbd>X</kbd> / <kbd>T</kbd> / <kbd>B</kbd><span>EMP / Chrono Field / Hyper-Beam</span></li>
               <li><kbd>RMB</kbd> / <kbd>E</kbd><span>Homing Missile Salvo</span></li>
               <li><kbd>SHIFT</kbd><span>Overdrive Boost</span></li>
               <li><kbd>Q</kbd> / <kbd>F</kbd><span>Barrel Roll (deflect shots)</span></li>
@@ -489,6 +501,22 @@
         <div class="pilot-create-row">
           <input id="pilot-new-input" class="pilot-input" type="text" maxlength="14" placeholder="NEW CALLSIGN (E.G. NOVA-7)" autocomplete="off" />
           <button id="btn-pilot-create" class="btn-primary" type="button">CREATE &amp; SWITCH</button>
+        </div>
+        <div id="cloud-auth-panel" class="cloud-auth-panel">
+          <div class="cloud-head">
+            <span class="label">CLOUD SYNC (OPTIONAL · DEDICATED NEON)</span>
+            <span id="cloud-status-badge" class="chip">LOCAL ONLY</span>
+          </div>
+          <div class="pilot-create-row">
+            <input id="cloud-pin-input" class="pilot-input" type="password" minlength="4" maxlength="64" placeholder="PIN / PASSPHRASE (4+ CHARS)" autocomplete="off" />
+            <button id="btn-cloud-register" class="btn-secondary" type="button">REGISTER</button>
+            <button id="btn-cloud-login" class="btn-secondary" type="button">SIGN IN</button>
+          </div>
+          <div class="cloud-actions">
+            <button id="btn-cloud-sync" class="hud-btn opt-btn hidden" type="button">SYNC NOW</button>
+            <button id="btn-cloud-logout" class="hud-btn opt-btn hidden" type="button">SIGN OUT</button>
+            <span id="cloud-msg" class="coop-msg"></span>
+          </div>
         </div>
         <div class="modal-actions">
           <button id="btn-pilot-close" class="btn-secondary" type="button">CLOSE</button>
