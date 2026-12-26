@@ -1,3 +1,4 @@
+import { renderSize } from './device-compat.mjs';
 /**
  * AETHER DRIFT // ZERO-G v2.0 — Custom WebGL 3D Engine
  * Zero external dependencies. Hardware-accelerated 3D rendering with
@@ -503,9 +504,9 @@ export class Engine3D {
       this.contextLost = true;
     };
     this._onContextRestored = () => {
-      this.contextLost = false;
-      this._initGpuResources();
-      this.resize();
+      const theme = this.theme;
+      try { this.contextLost = false; this._initGpuResources(); this.theme = theme; this.resize(); }
+      catch (error) { this.contextLost = true; console.warn('Graphics restoration failed', error); }
     };
     canvas.addEventListener('webglcontextlost', this._onContextLost, false);
     canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
@@ -617,16 +618,13 @@ export class Engine3D {
   }
 
   setQuality(q) {
-    this.gfxQuality = (q === 'low' || q === 'balanced') ? q : 'high';
+    this.gfxQuality = q === 'auto' ? 'balanced' : (q === 'low' || q === 'balanced') ? q : 'high';
     this.resize();
   }
 
   resize() {
     if (this.contextLost) return;
-    const maxDpr = this.gfxQuality === 'low' ? 1.0 : this.gfxQuality === 'balanced' ? 1.5 : 2.0;
-    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-    const w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.floor(this.canvas.clientHeight * dpr));
+    const {width: w, height: h} = renderSize(this.canvas.clientWidth, this.canvas.clientHeight, window.devicePixelRatio, this.gfxQuality);
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;

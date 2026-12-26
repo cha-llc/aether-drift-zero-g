@@ -67,6 +67,7 @@ export class SoundSynth {
   }
 
   unlock() {
+    if (this.ctx?.state === 'closed') this.ctx = null;
     if (this.ctx) {
       if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
         this.ctx.resume().catch(() => {});
@@ -200,7 +201,7 @@ export class SoundSynth {
 
   tickMusic(dt, active, bossMode, musicMode = 'normal') {
     if (!this.ctx || this.muted || this.musicMuted || !active) return;
-    if (this.ctx.state === 'suspended') return;
+    if (this.ctx.state !== 'running') return;
     const isDouble = musicMode === 'doubleboss';
     const isRaid = musicMode === 'raid';
     const track = isDouble ? DOUBLE_BOSS_TRACK : bossMode ? BOSS_TRACK : isRaid ? RAID_TRACK : TRACKS[this.trackIndex % TRACKS.length];
@@ -383,7 +384,7 @@ export class SoundSynth {
   }
 
   playVoiceBlip(kind = 'ai') {
-    if (!this.ctx || this.muted || this.ctx.state === 'suspended') return;
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     const base = kind === 'hostile' ? 180 : kind === 'command' ? 520 : kind === 'wing' ? 680 : 880;
     const osc = this.ctx.createOscillator();
@@ -419,7 +420,7 @@ export class SoundSynth {
   }
 
   playBossSting() {
-    if (!this.ctx || this.muted || this.ctx.state === 'suspended') return;
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     // Dramatic low brass horn chord + sub impact for boss entrances
     [55.0, 65.41, 82.41].forEach((freq) => {
@@ -503,7 +504,7 @@ export class SoundSynth {
   }
 
   tickHangarMusic(dt, active) {
-    if (!this.ctx || this.muted || this.musicMuted || !active || this.ctx.state === 'suspended') return;
+    if (!this.ctx || this.muted || this.musicMuted || !active || this.ctx.state !== 'running') return;
     const stepDur = 0.42;
     this.musicAccum += dt;
     if (this.musicAccum < stepDur) return;

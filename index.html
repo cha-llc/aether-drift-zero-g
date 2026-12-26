@@ -327,7 +327,7 @@
           <a href="./command/index.html" class="footer-link" target="_blank" rel="noopener">COMMAND CENTER</a>
           <button id="btn-install" class="btn-secondary hidden">INSTALL APP</button>
           <a href="./privacy.html" class="footer-link" target="_blank" rel="noopener">PRIVACY POLICY</a>
-          <span id="pwa-status" class="pwa-status">OFFLINE READY</span>
+          <span id="pwa-status" class="pwa-status" role="status" aria-live="polite">CHECKING OFFLINE…</span>
         </div>
       </div>
     </section>
@@ -448,6 +448,7 @@
         <div class="brand-kicker">SYSTEMS STANDBY</div>
         <h2>SORTIE PAUSED</h2>
         <div class="modal-actions">
+          <p id="graphics-recovery" role="status" aria-live="polite" class="hidden">Graphics interrupted. Waiting for recovery…</p>
           <button id="btn-resume" class="btn-primary">RESUME FLIGHT</button>
           <button id="btn-pause-help" class="btn-secondary">OPTIONS / HELP [F1]</button>
           <button id="btn-abort" class="btn-secondary">RETURN TO HANGAR</button>

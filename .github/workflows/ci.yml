@@ -78,6 +78,9 @@ jobs:
       - name: Run player intelligence and tablet regression checks
         run: python3 tests/e2e/intel.e2e.py
 
+      - name: Run offline and device compatibility regression checks
+        run: python3 tests/e2e/device.e2e.py
+
       - name: Upload actual game and tablet-emulated screenshots
         if: always()
         uses: actions/upload-artifact@v4
