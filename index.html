@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#070a0f" />
-  <meta name="description" content="AETHER DRIFT // ZERO-G: HELIOS BREACH — 3D WebGL orbital combat campaign, endless arcade, boss rush, and hangar upgrades. Playable on PC, Gamepad, and Android PWA." />
-  <title>AETHER DRIFT // ZERO-G — Helios Breach</title>
+  <meta name="description" content="AETHER DRIFT // ZERO-G v3.0: HELIOS BREACH — 8-sector 3D WebGL orbital combat campaign with multi-track synth soundtrack, EMP & Nova weapons, cast of characters, challenges, medals, and hangar upgrades." />
+  <title>AETHER DRIFT // ZERO-G — Helios Breach v3.0</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -37,14 +37,24 @@
         </div>
       </div>
 
-      <!-- In-Flight Story Comms Banner -->
+      <!-- In-Flight Story Comms with Character Portrait -->
       <aside id="comms-box" class="comms-box hidden" aria-live="polite">
-        <div class="comms-header">
-          <span id="comms-sender" class="comms-sender">COMMAND // VERA</span>
-          <span class="comms-tag">ENCRYPTED LINK</span>
+        <div id="comms-avatar" class="comms-avatar"></div>
+        <div class="comms-body">
+          <div class="comms-header">
+            <span id="comms-sender" class="comms-sender">COMMAND // VERA</span>
+            <span id="comms-role" class="comms-tag">FLEET OPS</span>
+          </div>
+          <p id="comms-text" class="comms-text"></p>
         </div>
-        <p id="comms-text" class="comms-text"></p>
       </aside>
+
+      <!-- Reward / Medal Toast -->
+      <div id="reward-toast" class="reward-toast hidden" aria-live="polite">
+        <span class="reward-kicker">REWARD UNLOCKED</span>
+        <strong id="reward-title">FIRST BLOOD</strong>
+        <span id="reward-sub" class="tabular">+150 CR</span>
+      </div>
 
       <!-- Boss Health Bar -->
       <div id="boss-banner" class="boss-banner hidden">
@@ -55,7 +65,8 @@
       <div class="hud-top-right">
         <span id="hud-fps" class="chip tabular">60 FPS</span>
         <button id="btn-cam" class="hud-btn" title="Switch Camera (C)">CAM: CHASE</button>
-        <button id="btn-mute" class="hud-btn" title="Toggle Audio (M)">AUDIO: ON</button>
+        <button id="btn-music" class="hud-btn" title="Toggle Music (N)">BGM: ON</button>
+        <button id="btn-mute" class="hud-btn" title="Toggle Audio (M)">SFX: ON</button>
         <button id="btn-fullscreen" class="hud-btn" title="Fullscreen (F11)">FULL</button>
         <button id="btn-pause" class="hud-btn" title="Pause (Esc / P)">PAUSE</button>
       </div>
@@ -69,11 +80,20 @@
           <div class="meter-head"><span>OVERDRIVE BOOST [SHIFT]</span><span id="hud-boost-val" class="tabular">100%</span></div>
           <div class="bar-track"><div id="hud-boost-fill" class="bar-fill amber"></div></div>
         </div>
+        <div id="hud-challenge" class="challenge-chip">CHALLENGE: —</div>
         <div id="hud-objective" class="objective-chip">OBJ: INTERCEPT PATROL SQUADRONS</div>
       </div>
 
       <div class="hud-bottom-right">
         <div class="ordnance-readout">
+          <div class="ordnance-item">
+            <span class="label">WEAPON [1-4]</span>
+            <span id="hud-weapon" class="value accent-cyan tabular">TWIN</span>
+          </div>
+          <div class="ordnance-item">
+            <span class="label">EMP [X/G]</span>
+            <span id="hud-emp" class="value accent-cyan tabular">READY</span>
+          </div>
           <div class="ordnance-item">
             <span class="label">MISSILE [RMB/E]</span>
             <span id="hud-missiles" class="value accent-amber tabular">READY</span>
@@ -89,89 +109,119 @@
         </div>
       </div>
 
-      <!-- Adaptive Touch Controls (shown automatically on Android/Touch devices for Google Play compliance) -->
+      <!-- Adaptive Touch Controls (Android / Touch devices) -->
       <div id="touch-controls" class="touch-controls hidden" aria-label="Touch Flight Controls">
         <div id="touch-pad" class="touch-pad">
           <span class="touch-hint">DRAG TO FLY</span>
         </div>
         <div class="touch-actions">
           <button id="touch-fire" class="touch-btn fire" type="button">FIRE</button>
+          <button id="touch-emp" class="touch-btn cyan" type="button">EMP</button>
           <button id="touch-missile" class="touch-btn amber" type="button">MISSILE</button>
           <button id="touch-boost" class="touch-btn cyan" type="button">BOOST</button>
           <button id="touch-roll" class="touch-btn" type="button">ROLL</button>
+          <button id="touch-weapon" class="touch-btn" type="button">WPN</button>
         </div>
       </div>
     </header>
 
-    <!-- Hangar / Launch Overlay -->
+    <!-- Hangar / Command Deck Overlay -->
     <section id="hangar-screen" class="overlay-screen" aria-label="Hangar Launch Menu">
       <div class="hangar-layout">
         <div class="hangar-top">
           <div>
-            <div class="brand-kicker">OPERATION: HELIOS BREACH // V2.0 PWA</div>
+            <div class="brand-kicker">OPERATION: HELIOS BREACH // V3.0</div>
             <h1>AETHER DRIFT <span class="slash">//</span> ZERO-G</h1>
-            <p class="subtitle">Defend the Helios Dyson Relay across 5 orbital sectors. Supports PC Keyboard &amp; Mouse, Gamepad, and Android Touch.</p>
+            <p class="subtitle">8-sector orbital campaign · Multi-track synth OST · EMP &amp; Nova arsenal · Full cast &amp; rewards.</p>
           </div>
-          <div class="wallet-badge">
-            <span class="label">SALVAGE CREDITS</span>
-            <strong id="hangar-credits" class="tabular">0 CR</strong>
+          <div class="top-badges">
+            <div class="wallet-badge rank-badge">
+              <span id="hangar-rank" class="label">CADET</span>
+              <strong id="hangar-xp" class="tabular">LV 1 · 0 XP</strong>
+            </div>
+            <div class="wallet-badge">
+              <span class="label">SALVAGE CREDITS</span>
+              <strong id="hangar-credits" class="tabular">0 CR</strong>
+            </div>
           </div>
         </div>
 
-        <!-- Mode Selector Strip -->
-        <div id="mode-bar" class="mode-bar" role="tablist" aria-label="Game Mode">
-          <button class="mode-pill active" data-mode="campaign" role="tab" aria-selected="true">STORY CAMPAIGN (5 SECTORS)</button>
-          <button class="mode-pill" data-mode="endless" role="tab" aria-selected="false">ENDLESS ARCADE</button>
-          <button class="mode-pill" data-mode="bossrush" role="tab" aria-selected="false">BOSS RUSH</button>
+        <!-- Mode & Difficulty Row -->
+        <div class="mode-row">
+          <div id="mode-bar" class="mode-bar" role="tablist" aria-label="Game Mode">
+            <button class="mode-pill active" data-mode="campaign" role="tab" aria-selected="true">CAMPAIGN (8 SECTORS)</button>
+            <button class="mode-pill" data-mode="endless" role="tab" aria-selected="false">ENDLESS ARCADE</button>
+            <button class="mode-pill" data-mode="bossrush" role="tab" aria-selected="false">BOSS RUSH</button>
+          </div>
+          <div id="diff-bar" class="mode-bar" role="radiogroup" aria-label="Difficulty">
+            <button class="diff-pill active" data-diff="pilot">PILOT (1x)</button>
+            <button class="diff-pill" data-diff="ace">ACE (1.35x)</button>
+            <button class="diff-pill" data-diff="veteran">VETERAN (1.75x)</button>
+          </div>
         </div>
 
         <div class="hangar-grid">
-          <!-- Ship Selector -->
+          <!-- Left: Ship Selector + Livery + Weapon Loadout -->
           <div class="panel">
-            <div class="panel-title">SELECT CHASSIS</div>
+            <div class="panel-title">CHASSIS, LIVERY &amp; SECTOR LAUNCH</div>
             <div id="ship-list" class="ship-list" role="radiogroup" aria-label="Spacecraft Chassis">
               <button class="ship-card active" data-ship="kestrel" role="radio" aria-checked="true">
                 <div class="ship-name">VX-09 KESTREL</div>
-                <div class="ship-role">Balanced Interceptor · Twin Plasma</div>
+                <div class="ship-role">Balanced Interceptor · Default: Twin Plasma</div>
                 <div class="spec-row"><span>AGILITY</span><div class="spec-bar"><i style="width:86%"></i></div></div>
                 <div class="spec-row"><span>ARMOR</span><div class="spec-bar"><i style="width:70%"></i></div></div>
                 <div class="spec-row"><span>FIREPOWER</span><div class="spec-bar"><i style="width:78%"></i></div></div>
               </button>
               <button class="ship-card" data-ship="bastion" role="radio" aria-checked="false">
                 <div class="ship-name">MK-IV BASTION</div>
-                <div class="ship-role">Heavy Gunship · Triple Spread + 4x Missiles</div>
+                <div class="ship-role">Heavy Gunship · 4x Homing Missiles</div>
                 <div class="spec-row"><span>AGILITY</span><div class="spec-bar"><i style="width:62%"></i></div></div>
                 <div class="spec-row"><span>ARMOR</span><div class="spec-bar"><i style="width:100%"></i></div></div>
                 <div class="spec-row"><span>FIREPOWER</span><div class="spec-bar"><i style="width:94%"></i></div></div>
               </button>
               <button class="ship-card" data-ship="phantom" role="radio" aria-checked="false">
                 <div class="ship-name">S-77 PHANTOM</div>
-                <div class="ship-role">Recon Striker · Piercing Rail-Lance</div>
+                <div class="ship-role">Recon Striker · Piercing Speed</div>
                 <div class="spec-row"><span>AGILITY</span><div class="spec-bar"><i style="width:100%"></i></div></div>
                 <div class="spec-row"><span>ARMOR</span><div class="spec-bar"><i style="width:55%"></i></div></div>
                 <div class="spec-row"><span>FIREPOWER</span><div class="spec-bar"><i style="width:88%"></i></div></div>
               </button>
             </div>
+
+            <div class="mini-label mt-sm">SHIP LIVERY</div>
+            <div id="livery-bar" class="livery-bar"></div>
+
+            <div class="mini-label mt-sm">START SECTOR</div>
+            <div class="sector-row">
+              <select id="sector-select" class="sector-select" aria-label="Starting Sector"></select>
+              <span id="weapon-summary" class="chip">WPN: TWIN PLASMA</span>
+            </div>
           </div>
 
-          <!-- Upgrade Bay & Flight Controls Tabs -->
+          <!-- Right: Tabbed Command Console -->
           <div class="panel">
             <div class="panel-tabs">
-              <button id="tab-upgrades" class="panel-tab active" type="button">UPGRADE BAY</button>
-              <button id="tab-controls" class="panel-tab" type="button">CONTROLS &amp; RECORDS</button>
+              <button id="tab-upgrades" class="panel-tab active" type="button">UPGRADES</button>
+              <button id="tab-crew" class="panel-tab" type="button">CREW &amp; STORY</button>
+              <button id="tab-rewards" class="panel-tab" type="button">MEDALS</button>
+              <button id="tab-controls" class="panel-tab" type="button">CONTROLS</button>
             </div>
 
             <div id="pane-upgrades" class="upgrade-list"></div>
+            <div id="pane-crew" class="crew-list hidden"></div>
+            <div id="pane-rewards" class="medals-list hidden"></div>
 
             <div id="pane-controls" class="hidden">
               <ul class="controls-list">
                 <li><kbd>W A S D</kbd> / <kbd>L-STICK</kbd><span>6-DOF Vector Flight</span></li>
                 <li><kbd>MOUSE</kbd> / <kbd>R-STICK</kbd><span>Gimbal Aim &amp; Radar Lock</span></li>
-                <li><kbd>LMB</kbd> / <kbd>SPACE</kbd> / <kbd>RT</kbd><span>Primary Plasma Cannons</span></li>
+                <li><kbd>LMB</kbd> / <kbd>SPACE</kbd> / <kbd>RT</kbd><span>Fire Primary Weapon</span></li>
+                <li><kbd>1 2 3 4</kbd><span>Switch Weapon (Twin/Flak/Rail/Nova)</span></li>
+                <li><kbd>X</kbd> / <kbd>G</kbd><span>EMP Shockwave (Clear Shots + Stun)</span></li>
                 <li><kbd>RMB</kbd> / <kbd>E</kbd> / <kbd>RB</kbd><span>Homing Missile Salvo</span></li>
                 <li><kbd>SHIFT</kbd> / <kbd>LT</kbd><span>Overdrive Afterburner</span></li>
                 <li><kbd>Q</kbd> / <kbd>F</kbd> / <kbd>LB</kbd><span>Barrel Roll / Deflect</span></li>
-                <li><kbd>C</kbd><span>Chase / Cockpit Camera</span></li>
+                <li><kbd>C</kbd> / <kbd>N</kbd> / <kbd>M</kbd><span>Camera / Music / Audio</span></li>
               </ul>
               <div class="panel-title mt-sm">LOCAL FLIGHT RECORDS</div>
               <ol id="leaderboard-list" class="leaderboard-list"></ol>
@@ -203,18 +253,23 @@
     <!-- Debrief / Victory Overlay -->
     <section id="debrief-screen" class="overlay-screen hidden" aria-label="Mission Debrief">
       <div class="modal-card">
-        <div id="debrief-kicker" class="brand-kicker">HULL CRITICAL // TELEMETRY LOGGED</div>
-        <h2 id="debrief-title">SORTIE TERMINATED</h2>
+        <div class="debrief-head">
+          <div>
+            <div id="debrief-kicker" class="brand-kicker">HULL CRITICAL // TELEMETRY LOGGED</div>
+            <h2 id="debrief-title">SORTIE TERMINATED</h2>
+          </div>
+          <div id="debrief-grade" class="grade-badge">B</div>
+        </div>
         <p id="debrief-story" class="gate-copy"></p>
         <div class="debrief-stats">
           <div><span class="label">FINAL SCORE</span><strong id="debrief-score" class="tabular">0</strong></div>
           <div><span class="label">SALVAGE EARNED</span><strong id="debrief-credits" class="tabular">+0 CR</strong></div>
+          <div><span class="label">PILOT XP</span><strong id="debrief-xp" class="tabular">+0 XP</strong></div>
           <div><span class="label">HOSTILES CLEARED</span><strong id="debrief-kills" class="tabular">0</strong></div>
-          <div><span class="label">SECTOR REACHED</span><strong id="debrief-sector">01</strong></div>
         </div>
         <div class="modal-actions">
           <button id="btn-retry" class="btn-primary">RELAUNCH SORTIE</button>
-          <button id="btn-hangar" class="btn-secondary">UPGRADE BAY / HANGAR</button>
+          <button id="btn-hangar" class="btn-secondary">HANGAR &amp; REWARDS</button>
         </div>
       </div>
     </section>

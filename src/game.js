@@ -1,114 +1,189 @@
 /**
- * AETHER DRIFT // ZERO-G v2.0: HELIOS BREACH
- * 5-Level Story Campaign, Endless Arcade, Boss Rush, Hangar Upgrade Bay,
- * 1st-Person Cockpit Camera, Gamepad API, Adaptive Android Touch Controls, & PWA Shell.
+ * AETHER DRIFT // ZERO-G v3.0: HELIOS BREACH
+ * 8-Sector Story Campaign, Full Cast & Portraits, 4 Swappable Weapons + EMP Shockwave,
+ * Live Bonus Challenges, Difficulty Tiers, Pilot Rank/XP, Medals, Ship Liveries,
+ * Multi-Track Procedural Synth OST, Cockpit Camera, Gamepad & Android Touch Controls.
  */
 
 import { Engine3D } from './engine3d.js';
 import { SoundSynth } from './audio.js';
 
 const SHIP_SPECS = {
-  kestrel: {
-    name: 'VX-09 KESTREL', mesh: 'kestrel', speed: 34, maxHull: 100,
-    fireRate: 0.11, damage: 16, missiles: 2, weapon: 'twin', boltColor: [0.22, 0.92, 1.0]
+  kestrel: { name: 'VX-09 KESTREL', mesh: 'kestrel', speed: 34, maxHull: 100, missiles: 2, defaultWpn: 'twin' },
+  bastion: { name: 'MK-IV BASTION', mesh: 'bastion', speed: 25, maxHull: 150, missiles: 4, defaultWpn: 'spread' },
+  phantom: { name: 'S-77 PHANTOM',  mesh: 'phantom', speed: 42, maxHull: 80,  missiles: 2, defaultWpn: 'rail' }
+};
+
+const WEAPONS = {
+  twin:   { id: 'twin',   key: '1', label: 'TWIN',  name: 'TWIN PLASMA',  rate: 0.11, dmg: 16, spd: 240, color: [0.22, 0.92, 1.0], pierce: false, unlockCost: 0 },
+  spread: { id: 'spread', key: '2', label: 'FLAK',  name: 'SCATTER FLAK', rate: 0.17, dmg: 14, spd: 225, color: [1.0, 0.65, 0.16], pierce: false, unlockCost: 0 },
+  rail:   { id: 'rail',   key: '3', label: 'RAIL',  name: 'RAIL-LANCE',   rate: 0.22, dmg: 38, spd: 330, color: [0.35, 1.0, 0.85], pierce: true,  unlockCost: 0 },
+  nova:   { id: 'nova',   key: '4', label: 'NOVA',  name: 'NOVA BURST',   rate: 0.14, dmg: 26, spd: 280, color: [1.0, 0.82, 0.20], pierce: true,  unlockCost: 0 }
+};
+
+const LIVERIES = [
+  { id: 'titanium', name: 'TITANIUM', dot: '#a8b5c4', tint: [1.0, 1.0, 1.0],   cost: 0 },
+  { id: 'crimson',  name: 'CRIMSON',  dot: '#ff4b4b', tint: [1.0, 0.52, 0.48], cost: 450 },
+  { id: 'cryo',     name: 'CRYO',     dot: '#22d3ee', tint: [0.55, 0.95, 1.0], cost: 600 },
+  { id: 'solar',    name: 'SOLAR',    dot: '#ffae2b', tint: [1.0, 0.84, 0.42], cost: 900 }
+];
+
+const UPGRADE_DEFS = [
+  { key: 'weapon',  name: 'PLASMA OVERCLOCK', desc: '+15% Primary Weapon Damage',  baseCost: 300, max: 5 },
+  { key: 'hull',    name: 'TITANIUM PLATING', desc: '+20 Max Hull Integrity',      baseCost: 260, max: 5 },
+  { key: 'boost',   name: 'AFTERBURNER CORE', desc: '+20% Boost Recharge Rate',    baseCost: 250, max: 5 },
+  { key: 'missile', name: 'SALVO RACK',       desc: '-0.5s Homing Cooldown',       baseCost: 350, max: 5 },
+  { key: 'emp',     name: 'EMP CAPACITOR',    desc: '-1.5s EMP Shockwave Cooldown',baseCost: 380, max: 4 },
+  { key: 'roll',    name: 'PHASE CAPACITOR',  desc: '-0.35s Barrel Roll Cooldown', baseCost: 280, max: 5 }
+];
+
+const DIFFICULTIES = {
+  pilot:   { label: 'PILOT',   enemyHp: 1.0,  enemySpd: 1.0,  rewardMult: 1.0 },
+  ace:     { label: 'ACE',     enemyHp: 1.32, enemySpd: 1.15, rewardMult: 1.35 },
+  veteran: { label: 'VETERAN', enemyHp: 1.68, enemySpd: 1.28, rewardMult: 1.75 }
+};
+
+const RANKS = [
+  { xp: 0,    name: 'CADET' },
+  { xp: 600,  name: 'ENSIGN' },
+  { xp: 1500, name: 'LIEUTENANT' },
+  { xp: 2800, name: 'CAPTAIN' },
+  { xp: 4500, name: 'COMMANDER' },
+  { xp: 6800, name: 'WING LEADER' },
+  { xp: 10000,name: 'APEX ACE' }
+];
+
+// Cast of Characters with crisp geometric inline SVG avatars
+const CHARACTERS = {
+  vera: {
+    name: 'COMMAND // VERA',
+    fullName: 'Commander Vera Vance',
+    role: 'FLEET OPS LEAD',
+    kind: 'command',
+    bio: 'Commands the surviving Helios defense fleet. Cool under fire and relentless in reclaiming the Dyson Relay.',
+    svg: '<svg viewBox="0 0 40 40" width="100%" height="100%"><rect width="40" height="40" fill="#141922"/><polygon points="20,6 32,20 20,34 8,20" fill="#ff8c1a" opacity="0.22"/><circle cx="20" cy="16" r="6" fill="#ff8c1a"/><path d="M10,34 C10,26 30,26 30,34" fill="#eef2f6"/><rect x="13" y="13" width="14" height="4" rx="1" fill="#070a0f"/></svg>'
   },
-  bastion: {
-    name: 'MK-IV BASTION', mesh: 'bastion', speed: 25, maxHull: 150,
-    fireRate: 0.17, damage: 14, missiles: 4, weapon: 'spread', boltColor: [1.0, 0.65, 0.16]
+  helios: {
+    name: 'AI // HELIOS-9',
+    fullName: 'HELIOS-9',
+    role: 'TACTICAL STATION AI',
+    kind: 'ai',
+    bio: 'Fractured neural core salvaged from Sector 01. Predicts hostile vectors and routes warp gates in real time.',
+    svg: '<svg viewBox="0 0 40 40" width="100%" height="100%"><rect width="40" height="40" fill="#0c1824"/><circle cx="20" cy="20" r="13" fill="none" stroke="#22d3ee" stroke-width="2"/><polygon points="20,9 29,20 20,31 11,20" fill="#22d3ee" opacity="0.3"/><circle cx="20" cy="20" r="4" fill="#22d3ee"/></svg>'
   },
-  phantom: {
-    name: 'S-77 PHANTOM', mesh: 'phantom', speed: 42, maxHull: 80,
-    fireRate: 0.22, damage: 38, missiles: 2, weapon: 'rail', boltColor: [0.35, 1.0, 0.85]
+  wraith: {
+    name: 'WING // WRAITH',
+    fullName: 'Lt. Kael "Wraith" Torres',
+    role: 'RECON WINGMAN',
+    kind: 'wing',
+    bio: 'Daredevil interceptor ace who survived the first Sovereign purge. Calls out hazards and cheers big streaks.',
+    svg: '<svg viewBox="0 0 40 40" width="100%" height="100%"><rect width="40" height="40" fill="#0d1e19"/><polygon points="20,5 34,30 20,24 6,30" fill="#34d399" opacity="0.85"/><polygon points="20,11 26,23 20,20 14,23" fill="#070a0f"/></svg>'
+  },
+  soren: {
+    name: 'ENG // SOREN',
+    fullName: 'Dr. Soren Lindqvist',
+    role: 'CHIEF ENGINEER',
+    kind: 'ai',
+    bio: 'Architect of the Nova Burst cannon and EMP Shockwave capacitor. Keeps every salvage upgrade flying.',
+    svg: '<svg viewBox="0 0 40 40" width="100%" height="100%"><rect width="40" height="40" fill="#141821"/><rect x="10" y="10" width="20" height="20" rx="4" fill="none" stroke="#a7b7cc" stroke-width="2"/><circle cx="20" cy="20" r="5" fill="#ff8c1a"/><line x1="20" y1="6" x2="20" y2="34" stroke="#22d3ee" stroke-width="1.5" opacity="0.6"/></svg>'
+  },
+  vex: {
+    name: 'HOSTILE // VEX',
+    fullName: 'Admiral Vex',
+    role: 'ROGUE FLEET COMMANDER',
+    kind: 'hostile',
+    bio: 'Defecting officer who sold the outer relay codes to Sovereign in exchange for total orbital supremacy.',
+    svg: '<svg viewBox="0 0 40 40" width="100%" height="100%"><rect width="40" height="40" fill="#210e12"/><polygon points="8,10 32,10 20,33" fill="#ff3b30" opacity="0.8"/><rect x="12" y="15" width="16" height="4" fill="#070a0f"/></svg>'
+  },
+  sovereign: {
+    name: 'HOSTILE // SOVEREIGN',
+    fullName: 'Aether Sovereign',
+    role: 'SENTIENT DREADNOUGHT AI',
+    kind: 'hostile',
+    bio: 'Born inside the Singularity Spire. Believes humanity is an orbital anomaly that must be purged.',
+    svg: '<svg viewBox="0 0 40 40" width="100%" height="100%"><rect width="40" height="40" fill="#1f0a0f"/><polygon points="20,4 35,14 35,26 20,36 5,26 5,14" fill="none" stroke="#ff3b30" stroke-width="2.5"/><circle cx="20" cy="20" r="6" fill="#ff3b30"/><circle cx="20" cy="20" r="2.5" fill="#ff8c1a"/></svg>'
   }
 };
 
-const UPGRADE_DEFS = [
-  { key: 'weapon',  name: 'PLASMA OVERCLOCK', desc: '+15% Primary Weapon Damage', baseCost: 350, max: 5 },
-  { key: 'hull',    name: 'TITANIUM PLATING', desc: '+20 Max Hull Integrity',     baseCost: 300, max: 5 },
-  { key: 'boost',   name: 'AFTERBURNER CORE', desc: '+20% Boost Recharge Rate',   baseCost: 280, max: 5 },
-  { key: 'missile', name: 'SALVO RACK',       desc: '-0.5s Homing Cooldown',      baseCost: 400, max: 5 },
-  { key: 'roll',    name: 'PHASE CAPACITOR',  desc: '-0.35s Barrel Roll Cooldown',baseCost: 320, max: 5 }
+const MEDALS = [
+  { id: 'first_blood',   name: 'FIRST BLOOD',      desc: 'Destroy 1 hostile craft',          reward: 150 },
+  { id: 'ace_pilot',     name: 'ACE INTERCEPTOR',  desc: 'Destroy 25 total hostiles',        reward: 400 },
+  { id: 'ring_master',   name: 'WARP RUNNER',      desc: 'Thread 3 energy rings in 1 sortie',reward: 300 },
+  { id: 'emp_specialist',name: 'SIGNAL BREAKER',   desc: 'Trigger EMP Shockwave in combat',  reward: 250 },
+  { id: 'boss_slayer',   name: 'FLAGSHIP BREAKER', desc: 'Defeat any Sector Boss',           reward: 500 },
+  { id: 'combo_king',    name: 'UNSTOPPABLE',      desc: 'Reach a x4.0 combo multiplier',    reward: 450 },
+  { id: 'survivor',      name: 'IRON HULL',        desc: 'Complete 2 Sector Challenges',     reward: 550 },
+  { id: 'hero_helios',   name: 'HELIOS SAVIOR',    desc: 'Beat Sector 08 — Aether Sovereign',reward: 1500 }
 ];
 
 const SECTORS = [
   {
-    name: '01 // TUNGSTEN',
-    objective: 'OBJ: BREACH PERIMETER & NEUTRALIZE AEGIS COMMAND PYLON',
-    introSender: 'COMMAND // VERA',
-    introKind: 'command',
-    introText: 'Pilot, Valkyrie-Net has seized the Helios Dyson Relay. Push through Tungsten Corridor and clear the perimeter!',
-    bossType: 'turret',
-    bossName: 'AEGIS COMMAND PYLON // SHIELD RELAY',
-    bossHp: 340,
-    bossLine: 'AI // HELIOS-9: Command Pylon dead ahead. Destroy it to unlock the Cryo Eclipse jump gate!',
-    duration: 24,
-    hazards: [],
-    fogColor: [0.028, 0.042, 0.064], keyColor: [1.0, 0.88, 0.72], rimColor: [0.16, 0.82, 0.96], starColor: [0.88, 0.94, 1.0],
-    planetTint: [0.75, 0.85, 1.0]
+    name: '01 // TUNGSTEN', objective: 'OBJ: CLEAR PERIMETER & AEGIS PYLON',
+    char: 'vera', text: 'Pilot, Admiral Vex handed the Dyson Relay to Aether Sovereign. Punch through Tungsten Corridor!',
+    bossType: 'turret', bossName: 'AEGIS COMMAND PYLON // RELAY LOCK', bossHp: 320, bossChar: 'wraith',
+    bossLine: 'Command Pylon dead ahead! Watch its plasma sweeps and hammer the center core!',
+    duration: 22, hazards: [], challenge: { kind: 'kills', goal: 6, label: 'DESTROY 6 HOSTILES', reward: 220 },
+    fogColor: [0.028, 0.042, 0.064], keyColor: [1.0, 0.88, 0.72], rimColor: [0.16, 0.82, 0.96], starColor: [0.88, 0.94, 1.0], planetTint: [0.75, 0.85, 1.0]
   },
   {
-    name: '02 // CRYO ECLIPSE',
-    objective: 'OBJ: DODGE LASER BARRIERS & DESTROY CRYO CARRIER',
-    introSender: 'AI // HELIOS-9',
-    introKind: 'ai',
-    introText: 'Entering Cryo Eclipse trench. Warning: automated thermal laser barriers active—use Phase Roll [Q] or weave around them.',
-    bossType: 'carrier',
-    bossName: 'CRYO DRONE CARRIER // LAUNCH BAY OPEN',
-    bossHp: 460,
-    bossLine: 'COMMAND // VERA: Drone Carrier deploying interceptors! Focus fire on its central launch bay!',
-    duration: 28,
-    hazards: ['laser'],
-    fogColor: [0.020, 0.052, 0.088], keyColor: [0.76, 0.92, 1.0], rimColor: [0.12, 0.94, 0.88], starColor: [0.72, 0.95, 1.0],
-    planetTint: [0.35, 0.88, 1.0]
+    name: '02 // CRYO ECLIPSE', objective: 'OBJ: DODGE LASERS & CRYO CARRIER',
+    char: 'helios', text: 'Automated cryo-laser barriers online. Press [X] for EMP Shockwave to clear incoming fire!',
+    bossType: 'carrier', bossName: 'CRYO DRONE CARRIER // BAY OPEN', bossHp: 440, bossChar: 'vera',
+    bossLine: 'Carrier is launching Vanguard drones—use Homing Missiles [E] or Rail-Lance [3]!',
+    duration: 24, hazards: ['laser'], challenge: { kind: 'rings', goal: 2, label: 'PASS 2 WARP RINGS', reward: 260 },
+    fogColor: [0.020, 0.052, 0.088], keyColor: [0.76, 0.92, 1.0], rimColor: [0.12, 0.94, 0.88], starColor: [0.72, 0.95, 1.0], planetTint: [0.35, 0.88, 1.0]
   },
   {
-    name: '03 // DEBRIS BELT 09',
-    objective: 'OBJ: NAVIGATE WRECKAGE & INTERCEPT ASSAULT CARRIER',
-    introSender: 'COMMAND // VERA',
-    introKind: 'command',
-    introText: 'Debris Belt 09 is packed with fractured orbital hulls. Shoot asteroids for Salvage Credits or weave through!',
-    bossType: 'carrier',
-    bossName: 'VALKYRIE ASSAULT CARRIER // HEAVY ESCORT',
-    bossHp: 560,
-    bossLine: 'AI // HELIOS-9: Heavy Carrier detected in the debris field. Homing salvos recommended!',
-    duration: 30,
-    hazards: ['asteroid'],
-    fogColor: [0.036, 0.040, 0.048], keyColor: [0.95, 0.88, 0.78], rimColor: [1.0, 0.62, 0.20], starColor: [0.96, 0.92, 0.86],
-    planetTint: [0.85, 0.68, 0.45]
+    name: '03 // DEBRIS BELT 09', objective: 'OBJ: SHATTER ASTEROIDS & ASSAULT CARRIER',
+    char: 'soren', text: 'Dr. Soren here! I unlocked your Nova Burst [4] weapon. Blast asteroids for bonus Salvage!',
+    bossType: 'carrier', bossName: 'ASSAULT CARRIER // HEAVY ESCORT', bossHp: 540, bossChar: 'wraith',
+    bossLine: 'Heavy carrier closing in through the wreckage. Watch your six!',
+    duration: 26, hazards: ['asteroid'], challenge: { kind: 'asteroids', goal: 3, label: 'SHATTER 3 ASTEROIDS', reward: 300 },
+    fogColor: [0.036, 0.040, 0.048], keyColor: [0.95, 0.88, 0.78], rimColor: [1.0, 0.62, 0.20], starColor: [0.96, 0.92, 0.86], planetTint: [0.85, 0.68, 0.45]
   },
   {
-    name: '04 // SOLAR FLARE',
-    objective: 'OBJ: DISABLE VALKYRIE HEAVY CRUISER FLAGSHIP',
-    introSender: 'HOSTILE // SOVEREIGN',
-    introKind: 'hostile',
-    introText: 'Organic pilot detected. Your interceptor cannot survive the Solar Flare defense grid. Turning flagship weapons online.',
-    bossType: 'cruiser',
-    bossName: 'VALKYRIE HEAVY CRUISER // REACTOR EXPOSED',
-    bossHp: 720,
-    bossLine: 'COMMAND // VERA: That is their flagship! Hammer its glowing reactor core and dodge the triple-plasma volley!',
-    duration: 28,
-    hazards: ['laser', 'asteroid'],
-    fogColor: [0.068, 0.028, 0.024], keyColor: [1.0, 0.72, 0.44], rimColor: [1.0, 0.36, 0.18], starColor: [1.0, 0.86, 0.72],
-    planetTint: [1.0, 0.42, 0.16]
+    name: '04 // IRON CANYON', objective: 'OBJ: DEFLECT SHOTS & IRONCLAD GATE',
+    char: 'wraith', text: 'Tight lane ahead! Barrel Roll [Q] deflects plasma straight into bonus credits and score.',
+    bossType: 'turret', bossName: 'IRONCLAD GATEKEEPER // HEAVY RELAY', bossHp: 620, bossChar: 'vex',
+    bossLine: 'You made it past the belt, little pilot. Let us see how long you survive my bastion.',
+    duration: 25, hazards: ['laser', 'asteroid'], challenge: { kind: 'emp', goal: 1, label: 'TRIGGER 1 EMP BLAST', reward: 280 },
+    fogColor: [0.042, 0.038, 0.032], keyColor: [1.0, 0.82, 0.60], rimColor: [0.95, 0.52, 0.22], starColor: [1.0, 0.94, 0.84], planetTint: [0.92, 0.62, 0.32]
   },
   {
-    name: '05 // SINGULARITY SPIRE',
-    objective: 'OBJ: DESTROY THE AETHER SOVEREIGN AI CORE',
-    introSender: 'COMMAND // VERA',
-    introKind: 'command',
-    introText: 'Final sector! The Aether Sovereign dreadnought is locking down the entire Helios Ring. Bring everything you have!',
-    bossType: 'sovereign',
-    bossName: 'AETHER SOVEREIGN // SINGULARITY DREADNOUGHT',
-    bossHp: 1150,
-    bossLine: 'HOSTILE // SOVEREIGN: Initiating total orbital purge. You will not leave this corridor.',
-    duration: 22,
-    hazards: ['laser', 'asteroid'],
-    fogColor: [0.045, 0.022, 0.038], keyColor: [1.0, 0.82, 0.65], rimColor: [1.0, 0.24, 0.26], starColor: [1.0, 0.92, 0.88],
-    planetTint: [1.0, 0.24, 0.24]
+    name: '05 // SOLAR FLARE', objective: 'OBJ: DISABLE VALKYRIE HEAVY CRUISER',
+    char: 'vera', text: 'Solar radiation spiking! Valkyrie Heavy Cruiser is defending the inner ring. Break its reactor!',
+    bossType: 'cruiser', bossName: 'VALKYRIE HEAVY CRUISER // REACTOR EXPOSED', bossHp: 740, bossChar: 'sovereign',
+    bossLine: 'Your primitive thrusters amuse me. Burning you from the Helios corridor now.',
+    duration: 24, hazards: ['laser', 'asteroid'], challenge: { kind: 'kills', goal: 8, label: 'DESTROY 8 HOSTILES', reward: 360 },
+    fogColor: [0.068, 0.028, 0.024], keyColor: [1.0, 0.72, 0.44], rimColor: [1.0, 0.36, 0.18], starColor: [1.0, 0.86, 0.72], planetTint: [1.0, 0.42, 0.16]
+  },
+  {
+    name: '06 // NEBULA FOUNDRY', objective: 'OBJ: BREACH CRYO DREADNOUGHT FOUNDRY',
+    char: 'soren', text: 'This is where Sovereign manufactures drones. Cut right through their shipyard lanes!',
+    bossType: 'cruiser', bossName: 'CRYO DREADNOUGHT // FOUNDRY CORE', bossHp: 880, bossChar: 'helios',
+    bossLine: 'Warning: dreadnought armor amplified. Switch to Rail-Lance [3] or Nova [4] for penetration.',
+    duration: 24, hazards: ['laser'], challenge: { kind: 'rings', goal: 2, label: 'PASS 2 WARP RINGS', reward: 380 },
+    fogColor: [0.018, 0.044, 0.068], keyColor: [0.74, 0.90, 1.0], rimColor: [0.22, 0.78, 0.98], starColor: [0.78, 0.94, 1.0], planetTint: [0.28, 0.72, 1.0]
+  },
+  {
+    name: '07 // SINGULARITY SPIRE', objective: 'OBJ: CONFRONT ADMIRAL VEX',
+    char: 'vex', text: 'Impressive. Only one pilot ever pushed this far. Face my Vanguard Flagship inside the Spire!',
+    bossType: 'cruiser', bossName: 'ADMIRAL VEX // VANGUARD FLAGSHIP', bossHp: 1020, bossChar: 'wraith',
+    bossLine: 'Take Vex down! Once his flagship breaks, Sovereign is completely exposed!',
+    duration: 22, hazards: ['laser', 'asteroid'], challenge: { kind: 'kills', goal: 10, label: 'DESTROY 10 HOSTILES', reward: 450 },
+    fogColor: [0.048, 0.022, 0.036], keyColor: [1.0, 0.76, 0.60], rimColor: [1.0, 0.28, 0.26], starColor: [1.0, 0.90, 0.86], planetTint: [0.95, 0.30, 0.35]
+  },
+  {
+    name: '08 // HELIOS CORE', objective: 'OBJ: DESTROY AETHER SOVEREIGN AI',
+    char: 'vera', text: 'Final stand, Pilot! Destroy the Aether Sovereign dreadnought and liberate the Helios Ring!',
+    bossType: 'sovereign', bossName: 'AETHER SOVEREIGN // FINAL DREADNOUGHT', bossHp: 1320, bossChar: 'sovereign',
+    bossLine: 'TOTAL ORBITAL PURGE INITIATED. END OF TRANSMISSION.',
+    duration: 18, hazards: ['laser', 'asteroid'], challenge: { kind: 'emp', goal: 2, label: 'TRIGGER 2 EMP BLASTS', reward: 600 },
+    fogColor: [0.056, 0.018, 0.028], keyColor: [1.0, 0.82, 0.56], rimColor: [1.0, 0.20, 0.22], starColor: [1.0, 0.92, 0.84], planetTint: [1.0, 0.22, 0.18]
   }
 ];
 
-const SAVE_KEY = 'aether_drift_profile_v2';
+const SAVE_KEY = 'aether_drift_profile_v3';
 
 class AetherDriftGame {
   constructor() {
@@ -121,10 +196,13 @@ class AetherDriftGame {
     this.audio = new SoundSynth();
 
     this.profile = this._loadProfile();
-    this.state = 'hangar'; // hangar | playing | paused | debrief
+    this.state = 'hangar';
     this.selectedShip = 'kestrel';
-    this.gameMode = 'campaign'; // campaign | endless | bossrush
-    this.cameraMode = 'chase'; // chase | cockpit
+    this.activeWeapon = 'twin';
+    this.gameMode = 'campaign';
+    this.difficulty = 'pilot';
+    this.startSector = 0;
+    this.cameraMode = 'chase';
     this.isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
     this.keys = {};
@@ -132,47 +210,33 @@ class AetherDriftGame {
     this.touchState = { active: false, startX: 0, startY: 0, dx: 0, dy: 0, firing: false, boosting: false };
 
     this.player = this._createPlayer();
-    this.enemies = [];
-    this.bullets = [];
-    this.enemyBullets = [];
-    this.missiles = [];
-    this.gates = [];
-    this.hazards = [];
-    this.shards = [];
+    this.enemies = []; this.bullets = []; this.enemyBullets = [];
+    this.missiles = []; this.gates = []; this.hazards = []; this.shards = [];
     this.ribs = Array.from({ length: 14 }, (_, i) => ({ z: -i * 28, rot: i * 0.18 }));
 
-    this.score = 0;
-    this.runCredits = 0;
-    this.kills = 0;
-    this.combo = 1.0;
-    this.maxCombo = 1.0;
-    this.comboTimer = 0;
-    this.sectorIndex = 0;
-    this.sectorProgress = 0;
-    this.bossActive = false;
-    this.bossEntity = null;
-    this.warpFlash = 0;
-    this.commsTimer = 0;
-    this.starZ = 0;
-    this.spawnTimer = 0;
-    this.gateTimer = 0;
-    this.hazardTimer = 0;
-    this.hitFlash = 0;
-    this.damageFlash = 0;
-    this.screenShake = 0;
-    this.lockedTarget = null;
-    this.lastLockedId = null;
-    this.nextId = 1;
-    this.fps = 60;
-    this.fpsAccum = 0;
-    this.fpsFrames = 0;
-    this.time = 0;
+    this.score = 0; this.runCredits = 0; this.runXp = 0; this.kills = 0;
+    this.runRings = 0; this.runAsteroids = 0; this.runEmps = 0; this.runChallengesDone = 0;
+    this.sectorKills = 0; this.sectorRings = 0; this.sectorAsteroids = 0; this.sectorEmps = 0;
+    this.challengeDone = false;
+    this.combo = 1.0; this.maxCombo = 1.0; this.comboTimer = 0;
+    this.sectorIndex = 0; this.sectorProgress = 0;
+    this.bossActive = false; this.bossEntity = null;
+    this.warpFlash = 0; this.empFlash = 0; this.commsTimer = 0; this.toastTimer = 0;
+    this.starZ = 0; this.spawnTimer = 0; this.gateTimer = 0; this.hazardTimer = 0;
+    this.hitFlash = 0; this.damageFlash = 0; this.screenShake = 0;
+    this.lockedTarget = null; this.lastLockedId = null; this.nextId = 1;
+    this.fps = 60; this.fpsAccum = 0; this.fpsFrames = 0; this.time = 0;
 
     this._bindUI();
     this._bindInputs();
     this._registerPWA();
+    this._populateSectorSelect();
+    this._renderLiveries();
     this._renderUpgrades();
+    this._renderCrew();
+    this._renderMedals();
     this._renderLeaderboard();
+    this._syncRankHeader();
 
     this.lastTime = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -180,12 +244,18 @@ class AetherDriftGame {
 
   _loadProfile() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-      if (parsed && parsed.upgrades) return parsed;
+      const p = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      if (p && p.upgrades) return p;
     } catch (_) {}
     return {
-      credits: 400, // Starter salvage stipend so players can immediately test Upgrade Bay
-      upgrades: { weapon: 0, hull: 0, boost: 0, missile: 0, roll: 0 },
+      credits: 500,
+      xp: 0,
+      totalKills: 0,
+      unlockedSector: 7, // Allow players to explore campaign sectors freely
+      livery: 'titanium',
+      ownedLiveries: ['titanium'],
+      medals: [],
+      upgrades: { weapon: 0, hull: 0, boost: 0, missile: 0, emp: 0, roll: 0 },
       scores: []
     };
   }
@@ -194,13 +264,28 @@ class AetherDriftGame {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile)); } catch (_) {}
   }
 
+  _getRank() {
+    let cur = RANKS[0], lv = 1;
+    for (let i = 0; i < RANKS.length; i++) {
+      if (this.profile.xp >= RANKS[i].xp) { cur = RANKS[i]; lv = i + 1; }
+    }
+    return { name: cur.name, lv };
+  }
+
+  _syncRankHeader() {
+    const r = this._getRank();
+    this.els.hangarRank.textContent = r.name;
+    this.els.hangarXp.textContent = `LV ${r.lv} · ${Math.floor(this.profile.xp)} XP`;
+    this.els.hangarCredits.textContent = `${Math.floor(this.profile.credits).toLocaleString()} CR`;
+  }
+
   _createPlayer() {
     const spec = SHIP_SPECS[this.selectedShip];
-    const maxHull = spec.maxHull + this.profile.upgrades.hull * 20;
+    const maxHull = spec.maxHull + (this.profile.upgrades.hull || 0) * 20;
     return {
       x: 0, y: 0, z: 0, vx: 0, vy: 0, roll: 0, pitch: 0, yaw: 0,
       hull: maxHull, maxHull, boost: 100, boosting: false,
-      fireCd: 0, missileCd: 0, rollCd: 0, barrelRollTime: 0, invuln: 0
+      fireCd: 0, missileCd: 0, empCd: 0, rollCd: 0, barrelRollTime: 0, invuln: 0
     };
   }
 
@@ -214,13 +299,18 @@ class AetherDriftGame {
       combo: document.getElementById('hud-combo'),
       credits: document.getElementById('hud-credits'),
       hangarCredits: document.getElementById('hangar-credits'),
+      hangarRank: document.getElementById('hangar-rank'),
+      hangarXp: document.getElementById('hangar-xp'),
       sector: document.getElementById('hud-sector'),
+      challenge: document.getElementById('hud-challenge'),
       objective: document.getElementById('hud-objective'),
       fps: document.getElementById('hud-fps'),
       hullVal: document.getElementById('hud-hull-val'),
       hullFill: document.getElementById('hud-hull-fill'),
       boostVal: document.getElementById('hud-boost-val'),
       boostFill: document.getElementById('hud-boost-fill'),
+      weapon: document.getElementById('hud-weapon'),
+      emp: document.getElementById('hud-emp'),
       missiles: document.getElementById('hud-missiles'),
       roll: document.getElementById('hud-roll'),
       speed: document.getElementById('hud-speed'),
@@ -228,20 +318,32 @@ class AetherDriftGame {
       bossTitle: document.getElementById('boss-title'),
       bossFill: document.getElementById('boss-hp-fill'),
       commsBox: document.getElementById('comms-box'),
+      commsAvatar: document.getElementById('comms-avatar'),
       commsSender: document.getElementById('comms-sender'),
+      commsRole: document.getElementById('comms-role'),
       commsText: document.getElementById('comms-text'),
+      rewardToast: document.getElementById('reward-toast'),
+      rewardTitle: document.getElementById('reward-title'),
+      rewardSub: document.getElementById('reward-sub'),
       debriefKicker: document.getElementById('debrief-kicker'),
       debriefTitle: document.getElementById('debrief-title'),
+      debriefGrade: document.getElementById('debrief-grade'),
       debriefStory: document.getElementById('debrief-story'),
       debriefScore: document.getElementById('debrief-score'),
       debriefCredits: document.getElementById('debrief-credits'),
+      debriefXp: document.getElementById('debrief-xp'),
       debriefKills: document.getElementById('debrief-kills'),
-      debriefSector: document.getElementById('debrief-sector'),
       leaderboard: document.getElementById('leaderboard-list'),
       upgradesPane: document.getElementById('pane-upgrades'),
+      crewPane: document.getElementById('pane-crew'),
+      rewardsPane: document.getElementById('pane-rewards'),
       controlsPane: document.getElementById('pane-controls'),
+      liveryBar: document.getElementById('livery-bar'),
+      sectorSelect: document.getElementById('sector-select'),
+      weaponSummary: document.getElementById('weapon-summary'),
       touchControls: document.getElementById('touch-controls'),
       btnMute: document.getElementById('btn-mute'),
+      btnMusic: document.getElementById('btn-music'),
       btnCam: document.getElementById('btn-cam'),
       btnInstall: document.getElementById('btn-install'),
       pwaStatus: document.getElementById('pwa-status')
@@ -255,6 +357,8 @@ class AetherDriftGame {
         });
         card.classList.add('active'); card.setAttribute('aria-checked', 'true');
         this.selectedShip = card.dataset.ship;
+        this.activeWeapon = SHIP_SPECS[this.selectedShip].defaultWpn;
+        this.els.weaponSummary.textContent = `WPN: ${WEAPONS[this.activeWeapon].name}`;
         this.audio.playLockOn();
       });
     });
@@ -262,24 +366,40 @@ class AetherDriftGame {
     document.querySelectorAll('.mode-pill').forEach((pill) => {
       pill.addEventListener('click', () => {
         this.audio.unlock();
-        document.querySelectorAll('.mode-pill').forEach((p) => {
-          p.classList.remove('active'); p.setAttribute('aria-selected', 'false');
-        });
+        document.querySelectorAll('.mode-pill').forEach((p) => { p.classList.remove('active'); p.setAttribute('aria-selected', 'false'); });
         pill.classList.add('active'); pill.setAttribute('aria-selected', 'true');
         this.gameMode = pill.dataset.mode;
         this.audio.playLockOn();
       });
     });
 
-    const tabUpg = document.getElementById('tab-upgrades');
-    const tabCtrl = document.getElementById('tab-controls');
-    tabUpg.addEventListener('click', () => {
-      tabUpg.classList.add('active'); tabCtrl.classList.remove('active');
-      this.els.upgradesPane.classList.remove('hidden'); this.els.controlsPane.classList.add('hidden');
+    document.querySelectorAll('.diff-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        this.audio.unlock();
+        document.querySelectorAll('.diff-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        this.difficulty = pill.dataset.diff;
+        this.audio.playLockOn();
+      });
     });
-    tabCtrl.addEventListener('click', () => {
-      tabCtrl.classList.add('active'); tabUpg.classList.remove('active');
-      this.els.controlsPane.classList.remove('hidden'); this.els.upgradesPane.classList.add('hidden');
+
+    const tabs = [
+      ['tab-upgrades', this.els.upgradesPane],
+      ['tab-crew',     this.els.crewPane],
+      ['tab-rewards',  this.els.rewardsPane],
+      ['tab-controls', this.els.controlsPane]
+    ];
+    tabs.forEach(([id, pane]) => {
+      document.getElementById(id).addEventListener('click', () => {
+        tabs.forEach(([tid, p]) => {
+          document.getElementById(tid).classList.toggle('active', tid === id);
+          p.classList.toggle('hidden', p !== pane);
+        });
+      });
+    });
+
+    this.els.sectorSelect.addEventListener('change', (e) => {
+      this.startSector = Number(e.target.value) || 0;
     });
 
     document.getElementById('btn-launch').addEventListener('click', () => this.startGame());
@@ -289,13 +409,14 @@ class AetherDriftGame {
     document.getElementById('btn-resume').addEventListener('click', () => this.togglePause(false));
     document.getElementById('btn-pause').addEventListener('click', () => this.togglePause(true));
     this.els.btnMute.addEventListener('click', () => this.toggleMute());
+    this.els.btnMusic.addEventListener('click', () => this.toggleMusic());
     this.els.btnCam.addEventListener('click', () => this.toggleCamera());
     document.getElementById('btn-fullscreen').addEventListener('click', () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.().catch(() => {});
     });
 
-    // Touch controls setup (for Android / Google Play Store devices)
+    // Touch controls
     if (this.isTouchDevice) this.els.touchControls.classList.remove('hidden');
     const pad = document.getElementById('touch-pad');
     pad.addEventListener('touchstart', (e) => {
@@ -323,12 +444,48 @@ class AetherDriftGame {
     };
     bindHold('touch-fire', 'firing');
     bindHold('touch-boost', 'boosting');
+    document.getElementById('touch-emp').addEventListener('touchstart', (e) => { e.preventDefault(); this._fireEMP(); }, { passive: false });
     document.getElementById('touch-missile').addEventListener('touchstart', (e) => { e.preventDefault(); this._fireMissiles(); }, { passive: false });
     document.getElementById('touch-roll').addEventListener('touchstart', (e) => { e.preventDefault(); this._triggerBarrelRoll(); }, { passive: false });
+    document.getElementById('touch-weapon').addEventListener('touchstart', (e) => { e.preventDefault(); this._cycleWeapon(); }, { passive: false });
+  }
+
+  _populateSectorSelect() {
+    this.els.sectorSelect.innerHTML = SECTORS.map((s, idx) =>
+      `<option value="${idx}">${s.name}</option>`
+    ).join('');
+  }
+
+  _renderLiveries() {
+    this.els.liveryBar.innerHTML = LIVERIES.map((l) => {
+      const owned = this.profile.ownedLiveries.includes(l.id);
+      const active = this.profile.livery === l.id;
+      const label = owned ? l.name : `${l.name} (${l.cost})`;
+      return `<button class="livery-btn ${active ? 'active' : ''}" data-liv="${l.id}"><span class="livery-dot" style="background:${l.dot}"></span>${label}</button>`;
+    }).join('');
+    this.els.liveryBar.querySelectorAll('.livery-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const liv = LIVERIES.find((x) => x.id === btn.dataset.liv);
+        if (!liv) return;
+        this.audio.unlock();
+        if (this.profile.ownedLiveries.includes(liv.id)) {
+          this.profile.livery = liv.id;
+          this.audio.playLockOn();
+        } else if (this.profile.credits >= liv.cost) {
+          this.profile.credits -= liv.cost;
+          this.profile.ownedLiveries.push(liv.id);
+          this.profile.livery = liv.id;
+          this.audio.playUpgrade();
+        }
+        this._saveProfile();
+        this._syncRankHeader();
+        this._renderLiveries();
+      });
+    });
   }
 
   _renderUpgrades() {
-    this.els.hangarCredits.textContent = `${this.profile.credits.toLocaleString()} CR`;
+    this._syncRankHeader();
     this.els.upgradesPane.innerHTML = UPGRADE_DEFS.map((u) => {
       const lv = this.profile.upgrades[u.key] || 0;
       const cost = u.baseCost * (lv + 1);
@@ -346,7 +503,6 @@ class AetherDriftGame {
         </div>
       `;
     }).join('');
-
     this.els.upgradesPane.querySelectorAll('.upgrade-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.upg;
@@ -365,16 +521,94 @@ class AetherDriftGame {
     });
   }
 
+  _renderCrew() {
+    this.els.crewPane.innerHTML = Object.values(CHARACTERS).map((c) => `
+      <div class="crew-card">
+        <div class="crew-avatar">${c.svg}</div>
+        <div class="crew-meta">
+          <span class="crew-name">${c.fullName}</span>
+          <span class="crew-role">${c.role}</span>
+          <p class="crew-bio">${c.bio}</p>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  _renderMedals() {
+    this.els.rewardsPane.innerHTML = MEDALS.map((m) => {
+      const unlocked = this.profile.medals.includes(m.id);
+      return `
+        <div class="medal-row ${unlocked ? 'unlocked' : ''}">
+          <div class="upgrade-info">
+            <span class="upgrade-name">${unlocked ? '★ ' : '☆ '}${m.name}</span>
+            <span class="upgrade-desc">${m.desc}</span>
+          </div>
+          <span class="chip ${unlocked ? 'accent-emerald' : ''}">${unlocked ? 'EARNED' : `+${m.reward} CR`}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  _awardMedal(id) {
+    if (this.profile.medals.includes(id)) return;
+    const m = MEDALS.find((x) => x.id === id);
+    if (!m) return;
+    this.profile.medals.push(id);
+    this.profile.credits += m.reward;
+    this.runCredits += m.reward;
+    this._saveProfile();
+    this._showToast(m.name, `+${m.reward} CR · MEDAL UNLOCKED`);
+    this.audio.playReward();
+  }
+
+  _showToast(title, sub) {
+    this.els.rewardTitle.textContent = title;
+    this.els.rewardSub.textContent = sub;
+    this.els.rewardToast.classList.remove('hidden');
+    this.toastTimer = 4.0;
+  }
+
+  _showComms(charKey, text, dur = 6.2) {
+    const c = CHARACTERS[charKey] || CHARACTERS.vera;
+    this.els.commsAvatar.innerHTML = c.svg;
+    this.els.commsSender.textContent = c.name;
+    this.els.commsRole.textContent = c.role;
+    this.els.commsText.textContent = text;
+    this.els.commsBox.className = `comms-box ${c.kind}`;
+    this.commsTimer = dur;
+    this.audio.playCommsBeep();
+  }
+
+  _selectWeapon(id) {
+    if (!WEAPONS[id]) return;
+    this.activeWeapon = id;
+    if (this.els.weapon) this.els.weapon.textContent = WEAPONS[id].label;
+    if (this.els.weaponSummary) this.els.weaponSummary.textContent = `WPN: ${WEAPONS[id].name}`;
+    this.audio.playLockOn();
+  }
+
+  _cycleWeapon() {
+    const keys = Object.keys(WEAPONS);
+    const next = keys[(keys.indexOf(this.activeWeapon) + 1) % keys.length];
+    this._selectWeapon(next);
+  }
+
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
       this.keys[e.code] = true;
       if (e.code === 'Space' && this.state === 'playing') e.preventDefault();
       if ((e.code === 'Escape' || e.code === 'KeyP') && (this.state === 'playing' || this.state === 'paused')) this.togglePause();
       if (e.code === 'KeyM') this.toggleMute();
+      if (e.code === 'KeyN') this.toggleMusic();
       if (e.code === 'KeyC' && this.state === 'playing') this.toggleCamera();
       if (this.state === 'playing') {
         if (e.code === 'KeyQ' || e.code === 'KeyF') this._triggerBarrelRoll();
         if (e.code === 'KeyE') this._fireMissiles();
+        if (e.code === 'KeyX' || e.code === 'KeyG') this._fireEMP();
+        if (e.code === 'Digit1') this._selectWeapon('twin');
+        if (e.code === 'Digit2') this._selectWeapon('spread');
+        if (e.code === 'Digit3') this._selectWeapon('rail');
+        if (e.code === 'Digit4') this._selectWeapon('nova');
       }
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -426,20 +660,18 @@ class AetherDriftGame {
   toggleMute() {
     this.audio.unlock();
     this.audio.setMuted(!this.audio.muted);
-    this.els.btnMute.textContent = this.audio.muted ? 'AUDIO: OFF' : 'AUDIO: ON';
+    this.els.btnMute.textContent = this.audio.muted ? 'SFX: OFF' : 'SFX: ON';
+  }
+
+  toggleMusic() {
+    this.audio.unlock();
+    this.audio.setMusicMuted(!this.audio.musicMuted);
+    this.els.btnMusic.textContent = this.audio.musicMuted ? 'BGM: OFF' : 'BGM: ON';
   }
 
   toggleCamera() {
     this.cameraMode = this.cameraMode === 'chase' ? 'cockpit' : 'chase';
     this.els.btnCam.textContent = this.cameraMode === 'chase' ? 'CAM: CHASE' : 'CAM: COCKPIT';
-  }
-
-  _showComms(sender, text, kind = 'ai', dur = 6.2) {
-    this.els.commsSender.textContent = sender;
-    this.els.commsText.textContent = text;
-    this.els.commsBox.className = `comms-box ${kind}`;
-    this.commsTimer = dur;
-    this.audio.playCommsBeep();
   }
 
   startGame() {
@@ -455,34 +687,61 @@ class AetherDriftGame {
     this.player = this._createPlayer();
     this.enemies = []; this.bullets = []; this.enemyBullets = [];
     this.missiles = []; this.gates = []; this.hazards = []; this.shards = [];
-    this.score = 0; this.runCredits = 0; this.kills = 0;
+    this.score = 0; this.runCredits = 0; this.runXp = 0; this.kills = 0;
+    this.runRings = 0; this.runAsteroids = 0; this.runEmps = 0; this.runChallengesDone = 0;
     this.combo = 1.0; this.maxCombo = 1.0; this.comboTimer = 0;
-    this.sectorIndex = 0; this.sectorProgress = 0;
     this.bossActive = false; this.bossEntity = null;
-    this.spawnTimer = 1.0; this.gateTimer = 3.5; this.hazardTimer = 4.0;
+    this.spawnTimer = 1.0; this.gateTimer = 3.2; this.hazardTimer = 3.8;
     this.lockedTarget = null;
-    this._enterSector(0, false);
+    this.els.weapon.textContent = WEAPONS[this.activeWeapon].label;
 
-    if (this.gameMode === 'bossrush') {
-      this._spawnBoss();
-    }
+    this._enterSector(this.startSector, false);
+    if (this.gameMode === 'bossrush') this._spawnBoss();
   }
 
   _enterSector(idx, playWarp = true) {
     this.sectorIndex = idx;
     this.sectorProgress = 0;
+    this.sectorKills = 0; this.sectorRings = 0; this.sectorAsteroids = 0; this.sectorEmps = 0;
+    this.challengeDone = false;
+
     const s = SECTORS[idx % SECTORS.length];
     this.engine.theme.fogColor = [...s.fogColor];
     this.engine.theme.keyColor = [...s.keyColor];
     this.engine.theme.rimColor = [...s.rimColor];
     this.engine.theme.starColor = [...s.starColor];
+    this.audio.setTrack(idx);
     this.els.sector.textContent = s.name;
     this.els.objective.textContent = this.gameMode === 'bossrush' ? 'OBJ: BOSS RUSH GAUNTLET' : s.objective;
-    this._showComms(s.introSender, s.introText, s.introKind, 6.5);
-    if (playWarp) {
-      this.warpFlash = 1.0;
-      this.audio.playWarp();
+    this._updateChallengeChip();
+    this._showComms(s.char, s.text, 6.4);
+    if (playWarp) { this.warpFlash = 1.0; this.audio.playWarp(); }
+  }
+
+  _updateChallengeChip() {
+    const ch = SECTORS[this.sectorIndex % SECTORS.length].challenge;
+    let cur = 0;
+    if (ch.kind === 'kills') cur = this.sectorKills;
+    else if (ch.kind === 'rings') cur = this.sectorRings;
+    else if (ch.kind === 'asteroids') cur = this.sectorAsteroids;
+    else if (ch.kind === 'emp') cur = this.sectorEmps;
+
+    if (!this.challengeDone && cur >= ch.goal) {
+      this.challengeDone = true;
+      this.runChallengesDone += 1;
+      const mult = DIFFICULTIES[this.difficulty].rewardMult;
+      const bonus = Math.round(ch.reward * mult);
+      this.runCredits += bonus;
+      this.runXp += 160;
+      this._showToast('CHALLENGE COMPLETE', `+${bonus} CR · +160 XP`);
+      this.audio.playReward();
+      if (this.runChallengesDone >= 2) this._awardMedal('survivor');
     }
+
+    this.els.challenge.textContent = this.challengeDone
+      ? `✓ ${ch.label} (+${ch.reward} CR)`
+      : `CHALLENGE: ${ch.label} (${Math.min(cur, ch.goal)}/${ch.goal})`;
+    this.els.challenge.className = this.challengeDone ? 'challenge-chip done' : 'challenge-chip';
   }
 
   returnToHangar() {
@@ -494,6 +753,8 @@ class AetherDriftGame {
     this.els.hangar.classList.remove('hidden');
     this.audio.updateEngine(false, 0);
     this._renderUpgrades();
+    this._renderLiveries();
+    this._renderMedals();
     this._renderLeaderboard();
   }
 
@@ -515,78 +776,109 @@ class AetherDriftGame {
     this.els.debrief.classList.remove('hidden');
     this.audio.updateEngine(false, 0);
     if (!victory) this.audio.playExplosion(1.6);
+    else this.audio.playReward();
 
-    const finalScore = Math.floor(this.score);
-    const bonusCr = victory ? 1200 : 0;
-    const earned = Math.floor(this.runCredits) + bonusCr;
-    this.profile.credits += earned;
-    this.profile.scores.push({ score: finalScore, ship: SHIP_SPECS[this.selectedShip].name, mode: this.gameMode });
+    const mult = DIFFICULTIES[this.difficulty].rewardMult;
+    const finalScore = Math.floor(this.score * mult);
+    const earnedCr = Math.floor(this.runCredits + (victory ? 1200 * mult : 0));
+    const earnedXp = Math.floor(this.runXp + this.kills * 18 + (victory ? 800 : 80));
+    this.profile.credits += earnedCr;
+    this.profile.xp += earnedXp;
+    this.profile.scores.push({ score: finalScore, ship: SHIP_SPECS[this.selectedShip].name, diff: this.difficulty });
     this.profile.scores.sort((a, b) => b.score - a.score);
     this.profile.scores = this.profile.scores.slice(0, 5);
     this._saveProfile();
 
-    this.els.debriefKicker.textContent = victory ? 'OPERATION: HELIOS BREACH // MISSION ACCOMPLISHED' : 'HULL CRITICAL // TELEMETRY LOGGED';
+    const grade = victory || finalScore >= 18000 ? 'S' : finalScore >= 9000 ? 'A' : finalScore >= 3500 ? 'B' : 'C';
+    this.els.debriefGrade.textContent = grade;
+    this.els.debriefKicker.textContent = victory ? 'OPERATION: HELIOS BREACH // VICTORY' : 'HULL CRITICAL // TELEMETRY LOGGED';
     this.els.debriefTitle.textContent = victory ? 'HELIOS RING SECURED' : 'SORTIE TERMINATED';
     this.els.debriefStory.textContent = victory
-      ? 'The Aether Sovereign dreadnought is destroyed and the Helios Dyson Relay is back under allied control. Spend your Salvage Credits in the Upgrade Bay or test your skill in Boss Rush!'
-      : 'Your interceptor was forced to emergency-warp back to Hangar. Salvage Credits recovered during flight have been deposited into your Upgrade Bay.';
+      ? 'Commander Vera: "You did it! The Aether Sovereign core is shattered and the Helios Dyson Relay is free. Check your Medals & Upgrade Bay!"'
+      : 'Dr. Soren: "Emergency warp worked—we recovered your hull and all Salvage Credits. Upgrade your ship and launch again!"';
     this.els.debriefScore.textContent = finalScore.toLocaleString();
-    this.els.debriefCredits.textContent = `+${earned.toLocaleString()} CR`;
+    this.els.debriefCredits.textContent = `+${earnedCr.toLocaleString()} CR`;
+    this.els.debriefXp.textContent = `+${earnedXp.toLocaleString()} XP`;
     this.els.debriefKills.textContent = String(this.kills);
-    this.els.debriefSector.textContent = SECTORS[Math.min(this.sectorIndex, SECTORS.length - 1)].name;
   }
 
   _renderLeaderboard() {
     const list = this.profile.scores || [];
-    if (!list.length) {
-      this.els.leaderboard.innerHTML = '<li><span>NO SORTIES LOGGED</span><strong>—</strong></li>';
-      return;
-    }
-    this.els.leaderboard.innerHTML = list
-      .map((item, i) => `<li><span>#${i + 1} ${item.ship}</span><strong>${item.score.toLocaleString()}</strong></li>`)
-      .join('');
+    this.els.leaderboard.innerHTML = list.length
+      ? list.map((item, i) => `<li><span>#${i + 1} ${item.ship}</span><strong>${item.score.toLocaleString()}</strong></li>`).join('')
+      : '<li><span>NO SORTIES LOGGED</span><strong>—</strong></li>';
   }
 
   _triggerBarrelRoll() {
     if (this.player.rollCd > 0) return;
-    this.player.rollCd = Math.max(0.85, 2.6 - this.profile.upgrades.roll * 0.35);
+    this.player.rollCd = Math.max(0.85, 2.6 - (this.profile.upgrades.roll || 0) * 0.35);
     this.player.barrelRollTime = 0.48;
     this.player.invuln = 0.58;
     this.audio.playBarrelRoll();
   }
 
+  _fireEMP() {
+    if (this.player.empCd > 0) return;
+    this.player.empCd = Math.max(5.0, 12.0 - (this.profile.upgrades.emp || 0) * 1.5);
+    this.empFlash = 1.0;
+    this.screenShake = 0.85;
+    this.audio.playEMP();
+
+    // Clear all enemy shots on screen
+    const cleared = this.enemyBullets.length;
+    this.enemyBullets = [];
+    if (cleared > 0) {
+      this.score += cleared * 120 * this.combo;
+      this.runCredits += cleared * 8;
+    }
+
+    // Stun & damage all active enemies
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      e.hp -= e.isBoss ? 110 : 95;
+      e.fireCd = Math.max(e.fireCd, 2.8);
+      this._spawnExplosion(e.x, e.y, e.z, [0.22, 0.92, 1.0], 8, 0.7);
+      if (e.hp <= 0) this._destroyEnemy(i);
+    }
+
+    this.sectorEmps += 1;
+    this.runEmps += 1;
+    this._updateChallengeChip();
+    this._awardMedal('emp_specialist');
+  }
+
   _firePrimary() {
-    const spec = SHIP_SPECS[this.selectedShip];
+    const wpn = WEAPONS[this.activeWeapon];
     if (this.player.fireCd > 0) return;
-    this.player.fireCd = spec.fireRate;
-    const dmgMult = 1 + this.profile.upgrades.weapon * 0.15;
+    this.player.fireCd = wpn.rate;
+    const dmgMult = 1 + (this.profile.upgrades.weapon || 0) * 0.15;
 
     const nx = (this.mouse.x / window.innerWidth) * 2 - 1;
     const ny = -(this.mouse.y / window.innerHeight) * 2 + 1;
-    const targetX = nx * 42, targetY = ny * 26, targetZ = -105;
+    const tx = nx * 42, ty = ny * 26, tz = -105;
 
     const spawnBolt = (ox, oy, spreadX = 0) => {
-      const dx = targetX + spreadX - (this.player.x + ox);
-      const dy = targetY - (this.player.y + oy);
-      const dz = targetZ - this.player.z;
+      const dx = tx + spreadX - (this.player.x + ox);
+      const dy = ty - (this.player.y + oy);
+      const dz = tz - this.player.z;
       const len = Math.hypot(dx, dy, dz) || 1;
-      const spd = spec.weapon === 'rail' ? 320 : 235;
       this.bullets.push({
         x: this.player.x + ox, y: this.player.y + oy, z: this.player.z - 1.6,
-        vx: (dx / len) * spd, vy: (dy / len) * spd, vz: (dz / len) * spd,
-        dmg: spec.damage * dmgMult, pierce: spec.weapon === 'rail', color: spec.boltColor, life: 1.5
+        vx: (dx / len) * wpn.spd, vy: (dy / len) * wpn.spd, vz: (dz / len) * wpn.spd,
+        dmg: wpn.dmg * dmgMult, pierce: wpn.pierce, color: wpn.color, life: 1.5
       });
     };
 
-    if (spec.weapon === 'twin') { spawnBolt(-1.7, -0.1); spawnBolt(1.7, -0.1); this.audio.playLaser(1 + Math.random() * 0.08); }
-    else if (spec.weapon === 'spread') { spawnBolt(-1.2, 0, -4.5); spawnBolt(0, 0.2, 0); spawnBolt(1.2, 0, 4.5); this.audio.playLaser(0.76); }
+    if (wpn.id === 'twin') { spawnBolt(-1.7, -0.1); spawnBolt(1.7, -0.1); this.audio.playLaser(1 + Math.random() * 0.08); }
+    else if (wpn.id === 'spread') { spawnBolt(-1.2, 0, -5); spawnBolt(0, 0.2, 0); spawnBolt(1.2, 0, 5); this.audio.playLaser(0.76); }
+    else if (wpn.id === 'nova') { spawnBolt(-1.0, 0, -1.8); spawnBolt(1.0, 0, 1.8); this.audio.playNova(); }
     else { spawnBolt(0, 0, 0); this.audio.playRailgun(); }
   }
 
   _fireMissiles() {
     if (this.player.missileCd > 0) return;
     const spec = SHIP_SPECS[this.selectedShip];
-    this.player.missileCd = Math.max(1.5, 4.2 - this.profile.upgrades.missile * 0.5);
+    this.player.missileCd = Math.max(1.5, 4.2 - (this.profile.upgrades.missile || 0) * 0.5);
     this.audio.playMissile();
     const targets = this.enemies.filter((e) => e.z < -8 && e.z > -270);
     for (let i = 0; i < spec.missiles; i++) {
@@ -611,20 +903,21 @@ class AetherDriftGame {
   }
 
   _spawnEnemy() {
-    const diff = 1 + this.sectorIndex * 0.25;
+    const d = DIFFICULTIES[this.difficulty];
+    const diff = (1 + this.sectorIndex * 0.22) * d.enemyHp;
     if (Math.random() < 0.7) {
       this.enemies.push({
         id: this.nextId++, type: 'vanguard', isBoss: false,
         x: (Math.random() - 0.5) * 38, y: (Math.random() - 0.5) * 20, z: -290,
         baseX: (Math.random() - 0.5) * 32, phase: Math.random() * 6.28,
-        hp: Math.round(32 * diff), maxHp: Math.round(32 * diff), radius: 2.6, fireCd: 1 + Math.random() * 1.4, speed: 44 + this.sectorIndex * 6
+        hp: Math.round(32 * diff), maxHp: Math.round(32 * diff), radius: 2.6, fireCd: 1 + Math.random() * 1.4, speed: (44 + this.sectorIndex * 5) * d.enemySpd
       });
     } else {
       this.enemies.push({
         id: this.nextId++, type: 'turret', isBoss: false,
         x: (Math.random() - 0.5) * 34, y: (Math.random() - 0.5) * 18, z: -310,
-        phase: Math.random() * 6.28, hp: Math.round(72 * diff), maxHp: Math.round(72 * diff),
-        radius: 3.1, fireCd: 0.8 + Math.random(), speed: 28 + this.sectorIndex * 4
+        phase: Math.random() * 6.28, hp: Math.round(70 * diff), maxHp: Math.round(70 * diff),
+        radius: 3.1, fireCd: 0.8 + Math.random(), speed: (28 + this.sectorIndex * 4) * d.enemySpd
       });
     }
   }
@@ -634,22 +927,18 @@ class AetherDriftGame {
     if (!s.hazards.length) return;
     const kind = s.hazards[Math.floor(Math.random() * s.hazards.length)];
     if (kind === 'asteroid') {
-      this.hazards.push({
-        kind: 'asteroid', x: (Math.random() - 0.5) * 38, y: (Math.random() - 0.5) * 20, z: -310,
-        rx: Math.random() * 6, ry: Math.random() * 6, hp: 40, radius: 3.2
-      });
+      this.hazards.push({ kind: 'asteroid', x: (Math.random() - 0.5) * 38, y: (Math.random() - 0.5) * 20, z: -310, rx: Math.random() * 6, ry: Math.random() * 6, hp: 38, radius: 3.2 });
     } else if (kind === 'laser') {
-      this.hazards.push({
-        kind: 'laser', x: 0, y: (Math.random() - 0.5) * 16, z: -320, phase: Math.random() * 6.28
-      });
+      this.hazards.push({ kind: 'laser', x: 0, y: (Math.random() - 0.5) * 16, z: -320, phase: Math.random() * 6.28 });
     }
   }
 
   _spawnBoss() {
     const s = SECTORS[this.sectorIndex % SECTORS.length];
+    const d = DIFFICULTIES[this.difficulty];
     const loopMult = 1 + Math.floor(this.sectorIndex / SECTORS.length) * 0.45;
     this.bossActive = true;
-    const hp = Math.round(s.bossHp * loopMult);
+    const hp = Math.round(s.bossHp * loopMult * d.enemyHp);
     const radiusMap = { turret: 4.5, carrier: 6.2, cruiser: 7.4, sovereign: 9.2 };
     this.bossEntity = {
       id: this.nextId++, type: s.bossType, isBoss: true,
@@ -659,7 +948,7 @@ class AetherDriftGame {
     this.enemies.push(this.bossEntity);
     this.els.bossTitle.textContent = s.bossName;
     this.els.bossBanner.classList.remove('hidden');
-    this._showComms('TACTICAL ALERT', s.bossLine, 'hostile', 6.5);
+    this._showComms(s.bossChar, s.bossLine, 6.2);
     this.audio.playBossAlert();
   }
 
@@ -674,17 +963,17 @@ class AetherDriftGame {
       fire: gp.buttons[7]?.pressed || gp.buttons[0]?.pressed,
       boost: gp.buttons[6]?.pressed,
       missile: gp.buttons[5]?.pressed || gp.buttons[1]?.pressed,
-      roll: gp.buttons[4]?.pressed || gp.buttons[2]?.pressed
+      roll: gp.buttons[4]?.pressed || gp.buttons[2]?.pressed,
+      emp: gp.buttons[3]?.pressed
     };
   }
 
   _update(dt) {
     this.time += dt;
-    if (this.commsTimer > 0) {
-      this.commsTimer -= dt;
-      if (this.commsTimer <= 0) this.els.commsBox.classList.add('hidden');
-    }
+    if (this.commsTimer > 0) { this.commsTimer -= dt; if (this.commsTimer <= 0) this.els.commsBox.classList.add('hidden'); }
+    if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) this.els.rewardToast.classList.add('hidden'); }
     this.warpFlash = Math.max(0, this.warpFlash - dt * 1.4);
+    this.empFlash = Math.max(0, this.empFlash - dt * 2.2);
 
     if (this.state !== 'playing') {
       const drift = this.state === 'hangar' ? 28 : 0;
@@ -696,7 +985,6 @@ class AetherDriftGame {
     const p = this.player;
     const spec = SHIP_SPECS[this.selectedShip];
     const gp = this._pollGamepad();
-
     if (gp) {
       if (Math.abs(gp.rx) > 0 || Math.abs(gp.ry) > 0) {
         this.mouse.x = Math.max(0, Math.min(window.innerWidth, this.mouse.x + gp.rx * 680 * dt));
@@ -704,19 +992,15 @@ class AetherDriftGame {
       }
       if (gp.missile) this._fireMissiles();
       if (gp.roll) this._triggerBarrelRoll();
+      if (gp.emp) this._fireEMP();
     }
 
     const wantsBoost = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.touchState.boosting || gp?.boost);
-    const boostRecharge = 14 * (1 + this.profile.upgrades.boost * 0.2);
-    if (wantsBoost && p.boost > 2) {
-      p.boosting = true;
-      p.boost = Math.max(0, p.boost - 30 * dt);
-    } else {
-      p.boosting = false;
-      p.boost = Math.min(100, p.boost + boostRecharge * dt);
-    }
+    const boostRecharge = 14 * (1 + (this.profile.upgrades.boost || 0) * 0.2);
+    if (wantsBoost && p.boost > 2) { p.boosting = true; p.boost = Math.max(0, p.boost - 30 * dt); }
+    else { p.boosting = false; p.boost = Math.min(100, p.boost + boostRecharge * dt); }
 
-    const forwardSpeed = (p.boosting ? 118 : 66) + this.sectorIndex * 7 + this.warpFlash * 110;
+    const forwardSpeed = (p.boosting ? 118 : 66) + this.sectorIndex * 6 + this.warpFlash * 110;
     this.starZ = (this.starZ + forwardSpeed * 1.65 * dt) % 420;
     this.audio.updateEngine(true, p.boosting ? 1.0 : 0.2);
     this.audio.tickMusic(dt, true, this.bossActive);
@@ -735,17 +1019,14 @@ class AetherDriftGame {
     p.x = Math.max(-23, Math.min(23, p.x + p.vx * dt));
     p.y = Math.max(-12.5, Math.min(12.5, p.y + p.vy * dt));
 
-    if (p.barrelRollTime > 0) {
-      p.barrelRollTime = Math.max(0, p.barrelRollTime - dt);
-      p.roll = (1 - p.barrelRollTime / 0.48) * Math.PI * 2;
-    } else {
-      p.roll += (-p.vx * 0.022 - p.roll) * Math.min(1, dt * 10);
-    }
+    if (p.barrelRollTime > 0) { p.barrelRollTime = Math.max(0, p.barrelRollTime - dt); p.roll = (1 - p.barrelRollTime / 0.48) * Math.PI * 2; }
+    else p.roll += (-p.vx * 0.022 - p.roll) * Math.min(1, dt * 10);
     p.pitch += (p.vy * 0.015 - p.pitch) * Math.min(1, dt * 10);
     p.yaw += (-p.vx * 0.008 - p.yaw) * Math.min(1, dt * 10);
 
     p.fireCd = Math.max(0, p.fireCd - dt);
     p.missileCd = Math.max(0, p.missileCd - dt);
+    p.empCd = Math.max(0, p.empCd - dt);
     p.rollCd = Math.max(0, p.rollCd - dt);
     p.invuln = Math.max(0, p.invuln - dt);
 
@@ -753,7 +1034,6 @@ class AetherDriftGame {
     this.damageFlash = Math.max(0, this.damageFlash - dt * 2.5);
     this.screenShake = Math.max(0, this.screenShake - dt * 4);
     if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 1.0; }
-
     if (this.mouse.down || this.keys['Space'] || this.touchState.firing || gp?.fire) this._firePrimary();
 
     this.score += forwardSpeed * dt * 0.4 * this.combo;
@@ -761,67 +1041,54 @@ class AetherDriftGame {
 
     const curSec = SECTORS[this.sectorIndex % SECTORS.length];
     if (!this.bossActive && this.sectorProgress >= curSec.duration) this._spawnBoss();
-
     for (const r of this.ribs) { r.z += forwardSpeed * dt; r.rot += dt * 0.14; if (r.z > 25) r.z -= 14 * 28; }
 
     if (this.gameMode !== 'bossrush') {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this._spawnEnemy();
-        this.spawnTimer = this.bossActive ? 3.0 : Math.max(0.55, 1.4 - this.sectorIndex * 0.14);
+        this.spawnTimer = this.bossActive ? 3.0 : Math.max(0.5, 1.38 - this.sectorIndex * 0.11);
       }
       this.hazardTimer -= dt;
-      if (this.hazardTimer <= 0) {
-        this._spawnHazard();
-        this.hazardTimer = 2.8;
-      }
+      if (this.hazardTimer <= 0) { this._spawnHazard(); this.hazardTimer = 2.8; }
     }
 
     this.gateTimer -= dt;
     if (this.gateTimer <= 0) {
       this.gates.push({ x: (Math.random() - 0.5) * 26, y: (Math.random() - 0.5) * 13, z: -320, passed: false });
-      this.gateTimer = 6.5;
+      this.gateTimer = 6.2;
     }
 
-    // Update Boost Rings
     for (let i = this.gates.length - 1; i >= 0; i--) {
-      const g = this.gates[i];
-      g.z += forwardSpeed * dt;
+      const g = this.gates[i]; g.z += forwardSpeed * dt;
       if (!g.passed && Math.abs(g.z - p.z) < 4.5 && Math.hypot(g.x - p.x, g.y - p.y) < 9.5) {
-        g.passed = true;
-        p.boost = Math.min(100, p.boost + 42);
-        p.hull = Math.min(p.maxHull, p.hull + 14);
-        this.combo = Math.min(12.0, this.combo + 0.5);
-        this.maxCombo = Math.max(this.maxCombo, this.combo);
-        this.comboTimer = 8.0;
-        this.score += 500 * this.combo;
-        this.runCredits += 35;
+        g.passed = true; p.boost = Math.min(100, p.boost + 42); p.hull = Math.min(p.maxHull, p.hull + 14);
+        this.combo = Math.min(12.0, this.combo + 0.5); this.maxCombo = Math.max(this.maxCombo, this.combo);
+        this.comboTimer = 8.0; this.score += 500 * this.combo; this.runCredits += 35;
+        this.runRings += 1; this.sectorRings += 1;
         this.audio.playRingPass(this.combo);
+        this._updateChallengeChip();
+        if (this.runRings >= 3) this._awardMedal('ring_master');
+        if (this.combo >= 4.0) this._awardMedal('combo_king');
       }
       if (g.z > 28) this.gates.splice(i, 1);
     }
 
-    // Update Hazards (Asteroids & Sweeping Laser Barriers)
     for (let i = this.hazards.length - 1; i >= 0; i--) {
-      const h = this.hazards[i];
-      h.z += forwardSpeed * dt;
+      const h = this.hazards[i]; h.z += forwardSpeed * dt;
       if (h.kind === 'asteroid') {
         h.rx += dt * 1.1; h.ry += dt * 0.8;
         if (Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z) < h.radius + 1.8) {
-          this._damagePlayer(22);
-          this._spawnExplosion(h.x, h.y, h.z, [0.7, 0.72, 0.78], 12, 0.9);
+          this._damagePlayer(22); this._spawnExplosion(h.x, h.y, h.z, [0.7, 0.72, 0.78], 12, 0.9);
           this.hazards.splice(i, 1); continue;
         }
       } else if (h.kind === 'laser') {
         h.y += Math.sin(this.time * 2.2 + h.phase) * 5.0 * dt;
-        if (Math.abs(h.z - p.z) < 2.2 && Math.abs(h.y - p.y) < 1.8) {
-          this._damagePlayer(18);
-        }
+        if (Math.abs(h.z - p.z) < 2.2 && Math.abs(h.y - p.y) < 1.8) this._damagePlayer(18);
       }
       if (h.z > 24) this.hazards.splice(i, 1);
     }
 
-    // Update Player Bullets
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.life -= dt;
@@ -842,19 +1109,19 @@ class AetherDriftGame {
           if (!b.pierce) remove = true;
           if (h.hp <= 0) {
             this.runCredits += 25; this.score += 180 * this.combo;
+            this.runAsteroids += 1; this.sectorAsteroids += 1;
             this._spawnExplosion(h.x, h.y, h.z, [0.75, 0.7, 0.6], 10, 0.85);
             this.audio.playExplosion(0.6);
             this.hazards.splice(k, 1);
+            this._updateChallengeChip();
           }
         }
       }
       if (remove) this.bullets.splice(i, 1);
     }
 
-    // Update Homing Missiles
     for (let i = this.missiles.length - 1; i >= 0; i--) {
-      const m = this.missiles[i];
-      m.life -= dt;
+      const m = this.missiles[i]; m.life -= dt;
       if (m.target && m.target.hp > 0) {
         const dx = m.target.x - m.x, dy = m.target.y - m.y, dz = m.target.z - m.z;
         const len = Math.hypot(dx, dy, dz) || 1;
@@ -867,21 +1134,17 @@ class AetherDriftGame {
       for (let j = this.enemies.length - 1; j >= 0 && !remove; j--) {
         const e = this.enemies[j];
         if (Math.hypot(m.x - e.x, m.y - e.y, m.z - e.z) < e.radius + 2.5) {
-          e.hp -= 68 * (1 + this.profile.upgrades.weapon * 0.1);
-          this.hitFlash = 1.0;
-          this._spawnExplosion(m.x, m.y, m.z, [1.0, 0.48, 0.14], 12, 0.9);
-          this.audio.playExplosion(0.75);
-          remove = true;
+          e.hp -= 68 * (1 + (this.profile.upgrades.weapon || 0) * 0.1);
+          this.hitFlash = 1.0; this._spawnExplosion(m.x, m.y, m.z, [1.0, 0.48, 0.14], 12, 0.9);
+          this.audio.playExplosion(0.75); remove = true;
           if (e.hp <= 0) this._destroyEnemy(j);
         }
       }
       if (remove) this.missiles.splice(i, 1);
     }
 
-    // Update Enemies
     for (let i = this.enemies.length - 1; i >= 0; i--) {
-      const e = this.enemies[i];
-      e.phase += dt * 2.2;
+      const e = this.enemies[i]; e.phase += dt * 2.2;
       if (e.isBoss) {
         if (e.z < e.targetZ) e.z += 44 * dt;
         e.x = Math.sin(e.phase * 0.45) * 15;
@@ -890,11 +1153,7 @@ class AetherDriftGame {
           e.spawnMinionCd -= dt;
           if (e.spawnMinionCd <= 0) {
             e.spawnMinionCd = e.type === 'sovereign' ? 4.2 : 5.5;
-            this.enemies.push({
-              id: this.nextId++, type: 'vanguard', isBoss: false,
-              x: e.x + (Math.random() - 0.5) * 8, y: e.y - 2, z: e.z + 4,
-              baseX: e.x, phase: Math.random() * 6, hp: 28, maxHp: 28, radius: 2.5, fireCd: 1.4, speed: 46
-            });
+            this.enemies.push({ id: this.nextId++, type: 'vanguard', isBoss: false, x: e.x + (Math.random() - 0.5) * 8, y: e.y - 2, z: e.z + 4, baseX: e.x, phase: Math.random() * 6, hp: 28, maxHp: 28, radius: 2.5, fireCd: 1.4, speed: 46 });
           }
         }
       } else if (e.type === 'vanguard') {
@@ -904,22 +1163,17 @@ class AetherDriftGame {
       } else {
         e.z += (e.speed + forwardSpeed * 0.35) * dt;
       }
-
       e.fireCd -= dt;
       if (e.fireCd <= 0 && e.z < -22 && e.z > -220) {
         const dx = p.x - e.x, dy = p.y - e.y, dz = p.z - e.z;
         const len = Math.hypot(dx, dy, dz) || 1;
-        const spd = e.isBoss ? 105 : 88;
+        const spd = e.isBoss ? 106 : 88;
         const spread = e.type === 'sovereign' ? [-5.5, -2.5, 0, 2.5, 5.5] : e.isBoss ? [-3.5, 0, 3.5] : [0];
         for (const off of spread) {
-          this.enemyBullets.push({
-            x: e.x + off, y: e.y, z: e.z + 2.5,
-            vx: (dx / len) * spd, vy: (dy / len) * spd, vz: (dz / len) * spd, life: 3.5
-          });
+          this.enemyBullets.push({ x: e.x + off, y: e.y, z: e.z + 2.5, vx: (dx / len) * spd, vy: (dy / len) * spd, vz: (dz / len) * spd, life: 3.5 });
         }
         e.fireCd = e.type === 'sovereign' ? 0.95 : e.isBoss ? 1.2 : 1.75;
       }
-
       if (Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < e.radius + 1.8) {
         this._damagePlayer(24);
         if (!e.isBoss) { this._spawnExplosion(e.x, e.y, e.z, [1, 0.3, 0.15], 16, 1); this.enemies.splice(i, 1); continue; }
@@ -927,17 +1181,12 @@ class AetherDriftGame {
       if (e.z > 24 && !e.isBoss) this.enemies.splice(i, 1);
     }
 
-    // Update Enemy Bullets
     for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
       const eb = this.enemyBullets[i];
       eb.x += eb.vx * dt; eb.y += eb.vy * dt; eb.z += eb.vz * dt; eb.life -= dt;
       if (Math.hypot(eb.x - p.x, eb.y - p.y, eb.z - p.z) < 2.2) {
-        if (p.invuln > 0) {
-          this.score += 150 * this.combo; this.runCredits += 15;
-          this._spawnExplosion(eb.x, eb.y, eb.z, [0.22, 0.92, 1.0], 6, 0.5);
-        } else {
-          this._damagePlayer(14);
-        }
+        if (p.invuln > 0) { this.score += 150 * this.combo; this.runCredits += 15; this._spawnExplosion(eb.x, eb.y, eb.z, [0.22, 0.92, 1], 6, 0.5); }
+        else this._damagePlayer(14);
         this.enemyBullets.splice(i, 1); continue;
       }
       if (eb.life <= 0 || eb.z > 22) this.enemyBullets.splice(i, 1);
@@ -955,37 +1204,42 @@ class AetherDriftGame {
   _destroyEnemy(index) {
     const e = this.enemies[index];
     this.enemies.splice(index, 1);
-    this.kills += 1;
+    this.kills += 1; this.sectorKills += 1;
+    this.profile.totalKills = (this.profile.totalKills || 0) + 1;
     this.combo = Math.min(12.0, this.combo + 0.3);
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.comboTimer = 6.5;
 
+    this._awardMedal('first_blood');
+    if (this.profile.totalKills >= 25) this._awardMedal('ace_pilot');
+    if (this.combo >= 4.0) this._awardMedal('combo_king');
+
     if (e.isBoss) {
+      this._awardMedal('boss_slayer');
       this.score += 4500 * this.combo;
       this.runCredits += 320 + this.sectorIndex * 80;
+      this.runXp += 260;
       this._spawnExplosion(e.x, e.y, e.z, [1.0, 0.55, 0.14], 45, 2.3);
       this.audio.playExplosion(1.8);
       this.screenShake = 1.0;
-      this.bossActive = false;
-      this.bossEntity = null;
+      this.bossActive = false; this.bossEntity = null;
       this.els.bossBanner.classList.add('hidden');
       this.player.hull = Math.min(this.player.maxHull, this.player.hull + 45);
 
-      if (this.gameMode === 'campaign' && this.sectorIndex >= SECTORS.length - 1) {
+      if (this.sectorIndex >= SECTORS.length - 1 && this.gameMode !== 'endless') {
+        this._awardMedal('hero_helios');
         this._endGame(true);
         return;
       }
       this._enterSector(this.sectorIndex + 1, true);
-      if (this.gameMode === 'bossrush') {
-        if (this.sectorIndex >= SECTORS.length) { this._endGame(true); return; }
-        this._spawnBoss();
-      }
+      if (this.gameMode === 'bossrush') this._spawnBoss();
     } else {
       const pts = e.type === 'turret' ? 420 : 250;
       this.score += pts * this.combo;
       this.runCredits += e.type === 'turret' ? 40 : 20;
       this._spawnExplosion(e.x, e.y, e.z, [1.0, 0.42, 0.16], 16, 1.0);
       this.audio.playExplosion(1.0);
+      this._updateChallengeChip();
     }
   }
 
@@ -993,9 +1247,7 @@ class AetherDriftGame {
     if (this.player.invuln > 0) return;
     this.player.hull = Math.max(0, this.player.hull - amount);
     this.player.invuln = 0.45;
-    this.damageFlash = 1.0;
-    this.screenShake = 0.7;
-    this.combo = 1.0;
+    this.damageFlash = 1.0; this.screenShake = 0.7; this.combo = 1.0;
     this.audio.playShieldHit();
     if (this.player.hull <= 0) this._endGame(false);
   }
@@ -1012,6 +1264,7 @@ class AetherDriftGame {
     const boostPct = Math.round(p.boost);
     this.els.boostVal.textContent = `${boostPct}%`;
     this.els.boostFill.style.width = `${boostPct}%`;
+    this.els.emp.textContent = p.empCd > 0 ? `${p.empCd.toFixed(1)}S` : 'READY';
     this.els.missiles.textContent = p.missileCd > 0 ? `${p.missileCd.toFixed(1)}S` : 'READY';
     this.els.roll.textContent = p.rollCd > 0 ? `${p.rollCd.toFixed(1)}S` : 'READY';
     this.els.speed.textContent = `${Math.round(forwardSpeed * 22)} M/S`;
@@ -1020,10 +1273,16 @@ class AetherDriftGame {
     }
   }
 
+  _getShipTint() {
+    const liv = LIVERIES.find((l) => l.id === this.profile.livery) || LIVERIES[0];
+    return liv.tint;
+  }
+
   _render3D() {
     const eng = this.engine;
     const p = this.player;
     const curSec = SECTORS[this.sectorIndex % SECTORS.length];
+    const shipTint = this._getShipTint();
 
     if (this.state === 'hangar') {
       const a = this.time * 0.45;
@@ -1032,7 +1291,7 @@ class AetherDriftGame {
       eng.beginLitPass();
       eng.drawMesh('planet', [75, 42, -320], [0.2, this.time * 0.04, 0], [1.6, 1.6, 1.6], curSec.planetTint, 0.12);
       for (const r of this.ribs) eng.drawMesh('tunnelRib', [0, 0, r.z], [0, 0, r.rot], [1, 1, 1], [0.7, 0.78, 0.88], 0.04);
-      eng.drawMesh(SHIP_SPECS[this.selectedShip].mesh, [0, Math.sin(this.time * 1.8) * 0.22, 0], [0.06 * Math.sin(this.time), 0, Math.sin(this.time * 1.1) * 0.14], [1.15, 1.15, 1.15], [1, 1, 1], 0.12);
+      eng.drawMesh(SHIP_SPECS[this.selectedShip].mesh, [0, Math.sin(this.time * 1.8) * 0.22, 0], [0.06 * Math.sin(this.time), 0, Math.sin(this.time * 1.1) * 0.14], [1.15, 1.15, 1.15], shipTint, 0.14);
       return;
     }
 
@@ -1048,33 +1307,27 @@ class AetherDriftGame {
 
     eng.drawStars(this.starZ, (p.boosting ? 1.0 : 0.0) + this.warpFlash * 1.5);
     eng.beginLitPass();
-
-    // Distant orbital planet backdrop
     eng.drawMesh('planet', [85, 45, -390], [0.25, this.time * 0.03, 0], [2.2, 2.2, 2.2], curSec.planetTint, 0.15);
 
     for (const r of this.ribs) eng.drawMesh('tunnelRib', [0, 0, r.z], [0, 0, r.rot], [1, 1, 1], [0.75, 0.82, 0.92], 0.05);
     for (const g of this.gates) eng.drawMesh('gateRing', [g.x, g.y, g.z], [0, 0, this.time * 0.9], [1, 1, 1], g.passed ? [1, 0.65, 0.15] : [0.22, 0.92, 1], 0.42);
-
     for (const h of this.hazards) {
       if (h.kind === 'asteroid') eng.drawMesh('asteroid', [h.x, h.y, h.z], [h.rx, h.ry, 0], [1, 1, 1], [1, 1, 1], 0.06);
       else eng.drawMesh('laserGate', [h.x, h.y, h.z], [0, 0, 0], [1, 1, 1], [1, 1, 1], 0.85);
     }
 
     if (this.cameraMode === 'chase') {
-      const playerTint = p.invuln > 0 && Math.floor(this.time * 18) % 2 === 0 ? [0.4, 0.95, 1] : [1, 1, 1];
-      eng.drawMesh(SHIP_SPECS[this.selectedShip].mesh, [p.x, p.y, p.z], [p.pitch, p.yaw, p.roll], [1, 1, 1], playerTint, p.boosting ? 0.28 : 0.1);
+      const pt = p.invuln > 0 && Math.floor(this.time * 18) % 2 === 0 ? [0.4, 0.95, 1] : shipTint;
+      eng.drawMesh(SHIP_SPECS[this.selectedShip].mesh, [p.x, p.y, p.z], [p.pitch, p.yaw, p.roll], [1, 1, 1], pt, p.boosting ? 0.28 : 0.12);
     }
 
     for (const e of this.enemies) {
       const rot = e.type === 'turret'
         ? [0, this.time * 1.4 + e.phase, 0]
-        : e.isBoss
-        ? [0, Math.sin(e.phase * 0.5) * 0.14, Math.sin(e.phase * 0.4) * 0.08]
+        : e.isBoss ? [0, Math.sin(e.phase * 0.5) * 0.14, Math.sin(e.phase * 0.4) * 0.08]
         : [0, 0, Math.cos(e.phase) * 0.45];
-      const sc = e.isBoss ? [1.2, 1.2, 1.2] : [1, 1, 1];
-      eng.drawMesh(e.type, [e.x, e.y, e.z], rot, sc, [1, 1, 1], 0.16);
+      eng.drawMesh(e.type, [e.x, e.y, e.z], rot, e.isBoss ? [1.2, 1.2, 1.2] : [1, 1, 1], [1, 1, 1], 0.16);
     }
-
     for (const b of this.bullets) eng.drawMesh('bolt', [b.x, b.y, b.z], [0, 0, 0], [1, 1, b.pierce ? 2.4 : 1], b.color, 0.95);
     for (const m of this.missiles) eng.drawMesh('missile', [m.x, m.y, m.z], [0, 0, this.time * 12], [1, 1, 1], [1, 0.85, 0.5], 0.55);
     for (const eb of this.enemyBullets) eng.drawMesh('bolt', [eb.x, eb.y, eb.z], [0, 0, 0], [1.6, 1.6, 0.9], [1, 0.24, 0.18], 1.0);
@@ -1090,23 +1343,27 @@ class AetherDriftGame {
     ctx.clearRect(0, 0, w, h);
     if (this.state !== 'playing') return;
 
+    if (this.empFlash > 0.02) {
+      ctx.strokeStyle = `rgba(34, 211, 238, ${this.empFlash * 0.85})`;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.5, (1 - this.empFlash) * Math.max(w, h) * 0.65, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(34, 211, 238, ${this.empFlash * 0.18})`;
+      ctx.fillRect(0, 0, w, h);
+    }
     if (this.warpFlash > 0.02) {
       ctx.fillStyle = `rgba(34, 211, 238, ${this.warpFlash * 0.22})`;
       ctx.fillRect(0, 0, w, h);
     }
-
     if (this.damageFlash > 0.01) {
       const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.25, w * 0.5, h * 0.5, w * 0.65);
       grad.addColorStop(0, 'rgba(255, 59, 48, 0)');
       grad.addColorStop(1, `rgba(255, 59, 48, ${this.damageFlash * 0.42})`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
     }
-
-    // Subtle cockpit canopy frame in 1st-person mode
     if (this.cameraMode === 'cockpit') {
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.22)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.22)'; ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, h * 0.18); ctx.lineTo(w * 0.12, 0);
       ctx.moveTo(w, h * 0.18); ctx.lineTo(w * 0.88, 0);
@@ -1120,54 +1377,37 @@ class AetherDriftGame {
       if (!proj.visible || e.z > -6) continue;
       const dist = Math.hypot(proj.x - this.mouse.x, proj.y - this.mouse.y);
       if (dist < bestDist) { bestDist = dist; bestTarget = { entity: e, proj }; }
-
       const sz = e.isBoss ? 40 : 18;
-      ctx.strokeStyle = 'rgba(238, 242, 246, 0.42)';
-      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = 'rgba(238, 242, 246, 0.42)'; ctx.lineWidth = 1.25;
       this._drawBrackets(ctx, proj.x, proj.y, sz);
-
       const bw = sz * 1.8, ratio = Math.max(0, e.hp / e.maxHp);
-      ctx.fillStyle = 'rgba(7, 10, 15, 0.65)';
-      ctx.fillRect(proj.x - bw * 0.5, proj.y - sz - 8, bw, 3);
-      ctx.fillStyle = e.isBoss ? '#ff3b30' : '#ff8c1a';
-      ctx.fillRect(proj.x - bw * 0.5, proj.y - sz - 8, bw * ratio, 3);
+      ctx.fillStyle = 'rgba(7, 10, 15, 0.65)'; ctx.fillRect(proj.x - bw * 0.5, proj.y - sz - 8, bw, 3);
+      ctx.fillStyle = e.isBoss ? '#ff3b30' : '#ff8c1a'; ctx.fillRect(proj.x - bw * 0.5, proj.y - sz - 8, bw * ratio, 3);
     }
 
     this.lockedTarget = bestTarget ? bestTarget.entity : null;
-    if (this.lockedTarget && this.lockedTarget.id !== this.lastLockedId) {
-      this.lastLockedId = this.lockedTarget.id;
-      this.audio.playLockOn();
-    } else if (!this.lockedTarget) this.lastLockedId = null;
-
+    if (this.lockedTarget && this.lockedTarget.id !== this.lastLockedId) { this.lastLockedId = this.lockedTarget.id; this.audio.playLockOn(); }
+    else if (!this.lockedTarget) this.lastLockedId = null;
     if (bestTarget) {
       const { proj, entity } = bestTarget;
       ctx.strokeStyle = '#ff8c1a'; ctx.lineWidth = 1.8;
       this._drawBrackets(ctx, proj.x, proj.y, entity.isBoss ? 48 : 24);
-      ctx.fillStyle = '#ff8c1a';
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = '#ff8c1a'; ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillText(`LOCK ${Math.round(-entity.z)}M`, proj.x + 26, proj.y - 10);
     }
 
     const mx = this.mouse.x, my = this.mouse.y;
-    ctx.strokeStyle = this.hitFlash > 0.1 ? '#ff8c1a' : '#22d3ee';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = this.hitFlash > 0.1 ? '#ff8c1a' : '#22d3ee'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(mx, my, 15, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(mx - 22, my); ctx.lineTo(mx - 10, my);
-    ctx.moveTo(mx + 10, my); ctx.lineTo(mx + 22, my);
-    ctx.moveTo(mx, my - 22); ctx.lineTo(mx, my - 10);
-    ctx.moveTo(mx, my + 10); ctx.lineTo(mx, my + 22);
+    ctx.moveTo(mx - 22, my); ctx.lineTo(mx - 10, my); ctx.moveTo(mx + 10, my); ctx.lineTo(mx + 22, my);
+    ctx.moveTo(mx, my - 22); ctx.lineTo(mx, my - 10); ctx.moveTo(mx, my + 10); ctx.lineTo(mx, my + 22);
     ctx.stroke();
-
     if (this.hitFlash > 0.1) {
       ctx.strokeStyle = `rgba(255, 140, 26, ${this.hitFlash})`; ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(mx - 8, my - 8); ctx.lineTo(mx + 8, my + 8);
-      ctx.moveTo(mx + 8, my - 8); ctx.lineTo(mx - 8, my + 8);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx - 8, my - 8); ctx.lineTo(mx + 8, my + 8); ctx.moveTo(mx + 8, my - 8); ctx.lineTo(mx - 8, my + 8); ctx.stroke();
     }
-    ctx.fillStyle = '#eef2f6';
-    ctx.beginPath(); ctx.arc(mx, my, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#eef2f6'; ctx.beginPath(); ctx.arc(mx, my, 2, 0, Math.PI * 2); ctx.fill();
   }
 
   _drawBrackets(ctx, x, y, s) {
