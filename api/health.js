@@ -2,7 +2,10 @@ const { applySecurityHeaders, dbQuery, ensureSchema, isDbConfigured, sendError }
 
 module.exports = async function handler(req, res) {
   applySecurityHeaders(req, res);
-  if (req.method === 'OPTIONS') return res.status(204).end?.() || res.status(204).json({});
+  if (req.method === 'OPTIONS') {
+    res.status(204);
+    return res.end();
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     return sendError(res, 405, 'Method not allowed');
   }

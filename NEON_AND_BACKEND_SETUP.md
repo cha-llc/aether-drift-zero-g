@@ -16,13 +16,13 @@
 
 1. Create a **brand-new** project in [Neon Console](https://console.neon.tech) (e.g., `aether-drift-zero-g`, Free Tier).
 2. Open the Neon SQL Editor (or run `psql "$DATABASE_URL_UNPOOLED" -f db/migrations/001_init.sql`) and execute [`db/migrations/001_init.sql`](./db/migrations/001_init.sql).
-   - *(The API also runs idempotent `CREATE TABLE IF NOT EXISTS` on first connection, but applying the migration explicitly also creates all performance indexes.)*
+   - *(The API also runs idempotent table and index creation on first connection. Explicit migration remains the preferred setup.)*
 3. Copy the pooled connection string (`postgresql://...neon.tech/neondb?sslmode=require`).
 4. In **Vercel Dashboard → Aether Drift Project → Settings → Environment Variables**, add:
    - `DATABASE_URL` = *(your dedicated Neon connection string)* — apply to **Production** and **Preview**.
-   - Optional: `ALLOWED_ORIGINS` = comma-separated custom domains (defaults allow `aetherdriftzero.vercel.app`, `aether-drift*.vercel.app`, `localhost`, `127.0.0.1`).
+   - Optional: `ALLOWED_ORIGINS` = comma-separated custom domains (defaults allow the production HTTPS alias, project previews under the existing Vercel account, and local development. Additional HTTPS origins must be explicitly configured).
 5. Redeploy in Vercel.
 6. Verify live connectivity:
    - `curl -sS https://aetherdriftzero.vercel.app/api/health` should return `"ok": true, "db": "neon-connected"`.
-   - `curl -sI https://aetherdriftzero.vercel.app/api/health.js` should return `HTTP 404` (source never exposed).
+   - `curl -sI https://aetherdriftzero.vercel.app/api/health.js` must not expose JavaScript source (a JSON API response or HTTP 404 is acceptable, depending on route normalization).
    - Never commit `.env` files or real credentials; see `.env.example` for variable names.
