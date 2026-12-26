@@ -11,6 +11,7 @@
  * - Play Store Options (Sensitivity, Auto-Fire, Graphics Quality, Haptics)
  */
 
+import { renderSize, readGamepad, AutoQuality } from './device-compat.mjs';
 import { Engine3D } from './engine3d.js';
 import { SoundSynth } from './audio.js';
 import { TrackPlayer } from './tracks.js';
@@ -292,6 +293,7 @@ class AetherDriftGame {
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
       || Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     this.dailyMod = DAILY_MODS[new Date().getDate() % DAILY_MODS.length];
+    this.autoQuality = new AutoQuality();
     this.engine.setQuality(this.profile.settings?.gfx || 'high');
 
     this.keys = {};
@@ -943,10 +945,11 @@ class AetherDriftGame {
       this._saveProfile(); this._syncOptionLabels();
     });
     this.els.optGfx.addEventListener('click', () => {
-      const order = ['high', 'balanced', 'low'];
+      const order = ['high', 'balanced', 'low', 'auto'];
       const cur = order.indexOf(this.profile.settings.gfx);
       this.profile.settings.gfx = order[(cur + 1) % order.length];
-      this.engine.setQuality(this.profile.settings.gfx);
+      this.autoQuality.reset();
+      this.engine.setQuality(this.profile.settings.gfx); this._resizeHud();
       this._saveProfile(); this._syncOptionLabels();
     });
     this.els.optHaptics.addEventListener('click', () => {
@@ -1034,10 +1037,12 @@ class AetherDriftGame {
       el.addEventListener('touchcancel', release);
       el.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'touch') return;
+        el.setPointerCapture?.(e.pointerId);
         unlockAllAudio(); this.touchState[key] = true;
       });
       el.addEventListener('pointerup', () => { if (this.touchState[idSetKey].size === 0) this.touchState[key] = false; });
       el.addEventListener('pointercancel', () => { if (this.touchState[idSetKey].size === 0) this.touchState[key] = false; });
+      el.addEventListener('lostpointercapture', () => { if (this.touchState[idSetKey].size === 0) this.touchState[key] = false; });
     };
     bindHold('touch-fire', 'firing', 'fireIds');
     bindHold('touch-boost', 'boosting', 'boostIds');
@@ -1045,8 +1050,9 @@ class AetherDriftGame {
     const bindTap = (id, fn) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); unlockAllAudio(); fn(); }, { passive: false });
-      el.addEventListener('click', () => { unlockAllAudio(); fn(); });
+      let lastTouch = -Infinity;
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); lastTouch = performance.now(); unlockAllAudio(); fn(); }, { passive: false });
+      el.addEventListener('click', (e) => { if (e.detail && (e.sourceCapabilities?.firesTouchEvents || performance.now() - lastTouch < 450)) return; unlockAllAudio(); fn(); });
     };
     bindTap('touch-emp', () => this._fireEMP());
     bindTap('touch-missile', () => this._fireMissiles());
@@ -1062,7 +1068,7 @@ class AetherDriftGame {
     // iPadOS Safari gesture unlock & interruption recovery (preserves all approved music & SFX)
     window.addEventListener('touchend', () => { this.audio.unlock(); this.tracks.resumeIfNeeded(); }, { passive: true });
     window.addEventListener('pointerup', () => { this.audio.unlock(); this.tracks.resumeIfNeeded(); }, { passive: true });
-    window.addEventListener('pageshow', () => { this.tracks.resumeIfNeeded(); });
+    window.addEventListener('pageshow', () => { this._recoverAudio(); });
     // Ensure touch controls remain visible if a player taps after using a Bluetooth keyboard/gamepad
     window.addEventListener('touchstart', () => {
       if (!this.isTouchDevice) {
@@ -1103,12 +1109,11 @@ class AetherDriftGame {
 
     // Auto-pause when switching apps, backgrounding tab, or getting a phone call
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.state === 'playing') {
-        this.togglePause(true);
-      } else if (!document.hidden) {
-        this.audio.unlock();
-        this.tracks.resumeIfNeeded();
-      }
+      if (document.hidden) {
+        this._clearInputs();
+        if (this.state === 'playing') this.togglePause(true);
+        this.tracks.el.pause();
+      } else this._recoverAudio();
     });
 
     const btnPilotSwitch = document.getElementById('btn-pilot-switch');
@@ -1638,10 +1643,24 @@ class AetherDriftGame {
     this._showToast(label, m.active ? 'ENABLED' : 'DISABLED');
   }
 
+  _clearInputs() {
+    for (const key of Object.keys(this.keys)) this.keys[key] = false;
+    this.mouse.down = false;
+    Object.assign(this.touchState, { active: false, padTouchId: null, dx: 0, dy: 0, firing: false, boosting: false });
+    this.touchState.fireIds.clear(); this.touchState.boostIds.clear();
+    const knob = document.querySelector('.touch-knob');
+    if (knob) knob.style.transform = 'translate(-50%, -50%)';
+  }
+
+  _recoverAudio() {
+    if (this.audio.ctx && this.audio.ctx.state !== 'closed') this.audio.unlock();
+    this.tracks.resumeIfNeeded();
+  }
+
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
       if (document.getElementById('intel-console')?.open) return;
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+      if (e.target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)) {
         if (e.code === 'Escape') this._closePilotModal();
         return;
       }
@@ -1649,6 +1668,8 @@ class AetherDriftGame {
       this.tracks.unlock();
       this._hideAudioPill();
       this.keys[e.code] = true;
+      if (this.state === 'playing' && ['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+      if (e.repeat) return;
       if (e.code === 'F1') {
         e.preventDefault();
         if (!this.els.helpScreen.classList.contains('hidden')) this._closeHelp();
@@ -1690,36 +1711,66 @@ class AetherDriftGame {
       this.audio.unlock();
       this.tracks.unlock();
       this._hideAudioPill();
-      if (this.state !== 'playing' || e.target.closest('button')) return;
+      if (this.state !== 'playing' || e.sourceCapabilities?.firesTouchEvents || e.target.closest('button, input, select, textarea, dialog')) return;
       if (e.button === 0) this.mouse.down = true;
       if (e.button === 2) this._fireMissiles();
     });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.down = false; });
     window.addEventListener('contextmenu', (e) => { if (this.state === 'playing') e.preventDefault(); });
-    window.addEventListener('resize', () => this._resizeHud());
+    window.addEventListener('resize', () => { this._clearInputs(); this._resizeHud(); });
+    window.addEventListener('blur', () => this._clearInputs());
+    window.addEventListener('pagehide', () => { this._clearInputs(); this.tracks.el.pause(); });
+    window.addEventListener('gamepaddisconnected', () => this._clearInputs());
+    this.glCanvas.addEventListener('webglcontextlost', () => {
+      this._clearInputs();
+      if (this.state === 'playing') this.togglePause(true);
+      this.els.pwaStatus.textContent = 'GRAPHICS RECOVERING';
+      document.getElementById('btn-resume').disabled = true;
+      const recovery = document.getElementById('graphics-recovery');
+      recovery.textContent = 'Graphics interrupted. Waiting for recovery…'; recovery.classList.remove('hidden');
+    });
+    this.glCanvas.addEventListener('webglcontextrestored', () => {
+      if (!this.engine.contextLost) {
+        this._resizeHud();
+        document.getElementById('btn-resume').disabled = false;
+        document.getElementById('graphics-recovery').classList.add('hidden');
+        this.els.pwaStatus.textContent = 'GRAPHICS RESTORED';
+      }
+    });
     this._resizeHud();
   }
 
   _resizeHud() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.hudCanvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
-    this.hudCanvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+    const {width, height, scale: dpr} = renderSize(window.innerWidth, window.innerHeight, window.devicePixelRatio, this.engine.gfxQuality);
+    this.hudCanvas.width = width;
+    this.hudCanvas.height = height;
     this.hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   _registerPWA() {
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('./sw.js')
-        .then(() => { this.els.pwaStatus.textContent = 'PWA OFFLINE READY'; })
-        .catch(() => { this.els.pwaStatus.textContent = 'STANDALONE MODE'; });
-    }
+    const status = this.els.pwaStatus, install = this.els.btnInstall;
     let dp = null;
-    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); dp = e; this.els.btnInstall.classList.remove('hidden'); });
-    this.els.btnInstall.addEventListener('click', async () => {
-      if (!dp) return; dp.prompt();
-      const res = await dp.userChoice;
-      if (res.outcome === 'accepted') { this.els.btnInstall.classList.add('hidden'); this.els.pwaStatus.textContent = 'APP INSTALLED'; }
-      dp = null;
+    const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && !standalone()) install.classList.remove('hidden');
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      const ready = async () => {
+        try {
+          const cache = await caches.open('aether-drift-device-v2');
+          if (navigator.serviceWorker.controller && await cache.match('./index.html')) status.textContent = 'PWA OFFLINE READY';
+        } catch { status.textContent = 'OFFLINE STORAGE UNAVAILABLE'; }
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', ready);
+      navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(ready)
+        .catch(() => { status.textContent = 'OFFLINE SETUP UNAVAILABLE'; });
+      setTimeout(() => { if (status.textContent === 'CHECKING OFFLINE…') status.textContent = 'OFFLINE SETUP PENDING'; }, 15000);
+    } else status.textContent = 'OFFLINE NOT SUPPORTED';
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); dp = e; if (!standalone()) install.classList.remove('hidden'); });
+    window.addEventListener('appinstalled', () => { install.classList.add('hidden'); });
+    install.addEventListener('click', async () => {
+      if (!dp) { status.textContent = 'Safari: Share → Add to Home Screen'; return; }
+      try { await dp.prompt(); const res = await dp.userChoice; if (res.outcome === 'accepted') install.classList.add('hidden'); }
+      finally { dp = null; }
     });
   }
 
@@ -2091,6 +2142,8 @@ class AetherDriftGame {
 
   togglePause(force) {
     const p = force !== undefined ? force : this.state === 'playing';
+    if (!p && this.engine.contextLost) return;
+    this._clearInputs();
     if (p && this.state === 'playing') { this.state = 'paused'; this.shell.classList.remove('playing'); this.els.pause.classList.remove('hidden'); this.audio.updateEngine(false, 0); this.tracks.playScene('pause'); }
     else if (!p && this.state === 'paused') { this.state = 'playing'; this.shell.classList.add('playing'); this.els.pause.classList.add('hidden'); this.tracks.stop(); }
   }
@@ -2308,7 +2361,7 @@ class AetherDriftGame {
   }
 
   _spawnExplosion(x, y, z, color, count = 14, scale = 1.0) {
-    const mult = this.profile.settings.gfx === 'low' ? 0.55 : 1.0;
+    const mult = this.engine.gfxQuality === 'low' ? 0.55 : 1.0;
     const n = Math.max(3, Math.round(count * mult));
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, b = (Math.random() - 0.5) * Math.PI;
@@ -2401,17 +2454,7 @@ class AetherDriftGame {
     this.tracks.stop();
   }
 
-  _pollGamepad() {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const gp = pads && pads[0];
-    if (!gp) return null;
-    const dz = (v) => (Math.abs(v) > 0.16 ? v : 0);
-    return {
-      lx: dz(gp.axes[0] || 0), ly: -dz(gp.axes[1] || 0), rx: dz(gp.axes[2] || 0), ry: dz(gp.axes[3] || 0),
-      fire: gp.buttons[7]?.pressed || gp.buttons[0]?.pressed, boost: gp.buttons[6]?.pressed,
-      missile: gp.buttons[5]?.pressed || gp.buttons[1]?.pressed, roll: gp.buttons[4]?.pressed || gp.buttons[2]?.pressed, emp: gp.buttons[3]?.pressed
-    };
-  }
+  _pollGamepad() { return readGamepad(navigator); }
 
   _update(dt) {
     this.time += dt;
@@ -2448,7 +2491,7 @@ class AetherDriftGame {
 
     const p = this.player;
     const spec = SHIP_SPECS[this.selectedShip];
-    const gp = this._pollGamepad();
+    const gp = this.frameGamepad;
     if (gp) {
       const sens = this.profile.settings.sens || 1.0;
       if (Math.abs(gp.rx) > 0 || Math.abs(gp.ry) > 0) {
@@ -3067,7 +3110,7 @@ class AetherDriftGame {
 
     eng.drawStars(this.starZ, ((p.boosting ? 1.0 : 0.0) + this.warpFlash * 1.5) * motion);
     eng.beginLitPass();
-    if (this.profile.settings.gfx !== 'low') eng.drawMesh('planet', [85, 45, -390], [0.25, this.time * 0.03, 0], [2.2, 2.2, 2.2], curSec.planetTint, 0.15);
+    if (this.engine.gfxQuality !== 'low') eng.drawMesh('planet', [85, 45, -390], [0.25, this.time * 0.03, 0], [2.2, 2.2, 2.2], curSec.planetTint, 0.15);
     for (const r of this.ribs) eng.drawMesh('tunnelRib', [0, 0, r.z], [0, 0, r.rot], [1, 1, 1], [0.75, 0.82, 0.92], 0.05);
     for (const g of this.gates) eng.drawMesh('gateRing', [g.x, g.y, g.z], [0, 0, this.time * 0.9], [1, 1, 1], g.passed ? [1, 0.65, 0.15] : [0.22, 0.92, 1], 0.42);
     for (const h of this.hazards) {
@@ -3254,6 +3297,15 @@ class AetherDriftGame {
   _loop(now) {
     const rawDt = (now - this.lastTime) / 1000; this.lastTime = now;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    this.frameGamepad = this._pollGamepad();
+    const start = !!this.frameGamepad?.start;
+    if (start && !this.gamepadStartPressed && ['playing','paused'].includes(this.state) && !document.hidden) this.togglePause();
+    this.gamepadStartPressed = start;
+    if (this.engine.contextLost || document.hidden) { requestAnimationFrame(t => this._loop(t)); return; }
+    if (this.profile.settings.gfx === 'auto' && this.state === 'playing') {
+      const next = this.autoQuality.sample(rawDt, this.engine.gfxQuality);
+      if (next !== this.engine.gfxQuality) { this.engine.setQuality(next); this._resizeHud(); }
+    }
     this.fpsAccum += rawDt; this.fpsFrames += 1;
     if (this.fpsAccum >= 0.5) { this.fps = Math.round(this.fpsFrames / this.fpsAccum); if (this.els.fps) this.els.fps.textContent = `${this.fps} FPS`; this.fpsAccum = 0; this.fpsFrames = 0; }
     this._update(dt); this._render3D(); this._renderHUD2D();

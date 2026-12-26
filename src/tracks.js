@@ -29,16 +29,15 @@ export class TrackPlayer {
   unlock() {
     this.unlocked = true;
     if (this.pendingSrc && !this.muted) {
-      this._start(this.pendingSrc);
+      if (this.el.src === new URL(this.pendingSrc, document.baseURI).href) this._resume(this.pendingSrc);
+      else this._start(this.pendingSrc);
     } else if (this.currentSrc && this.el.paused && !this.muted) {
       this.el.play().catch(() => {});
     }
   }
 
   resumeIfNeeded() {
-    if (this.unlocked && !this.muted && this.currentSrc && this.el.paused) {
-      this.el.play().catch(() => {});
-    }
+    if (!document.hidden && this.unlocked && !this.muted && this.currentSrc && this.el.paused) this._resume(this.currentSrc);
   }
 
   setMuted(m) {
@@ -81,6 +80,10 @@ export class TrackPlayer {
     this._start(src);
   }
 
+  _resume(src) {
+    this.el.play().then(() => { if (this.currentSrc === src) this.pendingSrc = ''; }).catch(() => {});
+  }
+
   _start(src) {
     this.el.src = src;
     this.el.currentTime = 0;
@@ -90,7 +93,7 @@ export class TrackPlayer {
         this.unlocked = true;
         if (this.pendingSrc === src) this.pendingSrc = '';
       }).catch(() => {
-        this.pendingSrc = src;
+        if (this.currentSrc === src) this.pendingSrc = src;
       });
     }
   }
