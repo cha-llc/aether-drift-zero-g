@@ -35,6 +35,12 @@ export class TrackPlayer {
     }
   }
 
+  resumeIfNeeded() {
+    if (this.unlocked && !this.muted && this.currentSrc && this.el.paused) {
+      this.el.play().catch(() => {});
+    }
+  }
+
   setMuted(m) {
     this.muted = m;
     if (m) {

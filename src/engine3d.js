@@ -492,10 +492,29 @@ void main() {
 export class Engine3D {
   constructor(canvas) {
     this.canvas = canvas;
+    this.gfxQuality = 'high';
+    this.contextLost = false;
     const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL not supported on this browser/GPU.');
     this.gl = gl;
 
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+    };
+    this._onContextRestored = () => {
+      this.contextLost = false;
+      this._initGpuResources();
+      this.resize();
+    };
+    canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
+
+    this._initGpuResources();
+  }
+
+  _initGpuResources() {
+    const gl = this.gl;
     this.litProg = this._createProgram(LIT_VS, LIT_FS);
     this.starProg = this._createProgram(STAR_VS, STAR_FS);
 
@@ -597,8 +616,15 @@ export class Engine3D {
     gl.bufferData(gl.ARRAY_BUFFER, sizes, gl.STATIC_DRAW);
   }
 
+  setQuality(q) {
+    this.gfxQuality = (q === 'low' || q === 'balanced') ? q : 'high';
+    this.resize();
+  }
+
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (this.contextLost) return;
+    const maxDpr = this.gfxQuality === 'low' ? 1.0 : this.gfxQuality === 'balanced' ? 1.5 : 2.0;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
     const h = Math.max(1, Math.floor(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -611,6 +637,7 @@ export class Engine3D {
   }
 
   beginFrame(eye, target, up, fovDeg) {
+    if (this.contextLost) return;
     const gl = this.gl;
     this.resize();
     this.camPos = eye;
