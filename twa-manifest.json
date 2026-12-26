@@ -1,6 +1,6 @@
 {
   "packageId": "com.aetherdrift.zerog",
-  "host": "aether-drift-zero-g-cj-harper-adisas-projects.vercel.app",
+  "host": "aetherdriftzero.vercel.app",
   "name": "AETHER DRIFT // ZERO-G",
   "launcherName": "Aether Drift",
   "display": "fullscreen",
@@ -13,8 +13,8 @@
   "backgroundColor": "#070A0F",
   "enableNotifications": false,
   "startUrl": "/",
-  "iconUrl": "https://aether-drift-zero-g-cj-harper-adisas-projects.vercel.app/icons/icon-512.png",
-  "maskableIconUrl": "https://aether-drift-zero-g-cj-harper-adisas-projects.vercel.app/icons/icon-512.png",
+  "iconUrl": "https://aetherdriftzero.vercel.app/icons/icon-512.png",
+  "maskableIconUrl": "https://aetherdriftzero.vercel.app/icons/icon-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./android.keystore",
@@ -24,7 +24,7 @@
   "appVersionCode": 1,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
-  "webManifestUrl": "https://aether-drift-zero-g-cj-harper-adisas-projects.vercel.app/manifest.webmanifest",
+  "webManifestUrl": "https://aetherdriftzero.vercel.app/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
   "orientation": "landscape",
