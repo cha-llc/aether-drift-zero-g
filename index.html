@@ -170,6 +170,10 @@
             <p class="subtitle">8-sector orbital campaign · Auto-Aim &amp; Homing Pods · Hyper-Beam · Wingman Escort · Daily Challenge.</p>
           </div>
           <div class="top-badges">
+            <button id="btn-pilot-switch" class="wallet-badge pilot-badge" type="button" aria-label="Switch pilot callsign" title="Switch or create pilot profile">
+              <span class="label">PILOT ▾</span>
+              <strong id="hangar-callsign">VANGUARD</strong>
+            </button>
             <div class="wallet-badge rank-badge">
               <span id="hangar-rank" class="label">CADET</span>
               <strong id="hangar-xp" class="tabular">LV 1 · 0 XP</strong>
@@ -440,6 +444,23 @@
         <div class="modal-actions">
           <button id="btn-confirm-yes" class="btn-primary" type="button">CONFIRM PURCHASE</button>
           <button id="btn-confirm-no" class="btn-secondary" type="button">CANCEL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Multi-Pilot Callsign Switcher Modal -->
+    <section id="pilot-screen" class="overlay-screen hidden" aria-label="Pilot Profiles">
+      <div class="modal-card">
+        <div class="brand-kicker">LOCAL ROSTER // ON-DEVICE SAVES</div>
+        <h2>PILOT PROFILES</h2>
+        <p class="gate-copy">Each callsign keeps its own ship unlocks, credits, upgrades, sector stars, and Quick Launch checkpoint on this device.</p>
+        <div id="pilot-list" class="pilot-list"></div>
+        <div class="pilot-create-row">
+          <input id="pilot-new-input" class="pilot-input" type="text" maxlength="14" placeholder="NEW CALLSIGN (E.G. NOVA-7)" autocomplete="off" />
+          <button id="btn-pilot-create" class="btn-primary" type="button">CREATE &amp; SWITCH</button>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-pilot-close" class="btn-secondary" type="button">CLOSE</button>
         </div>
       </div>
     </section>

@@ -199,6 +199,8 @@ const SECTORS = [
 ];
 
 const SAVE_KEY = 'aether_drift_profile_v5';
+const ACTIVE_PILOT_KEY = 'aether_drift_active_pilot_v1';
+const PILOT_LIST_KEY = 'aether_drift_pilots_v1';
 
 class AetherDriftGame {
   constructor() {
@@ -212,6 +214,8 @@ class AetherDriftGame {
     this.tracks = new TrackPlayer();
     this.tracks.playScene('landing');
 
+    this.pilots = this._loadPilotList();
+    this.activePilotId = this._loadActivePilotId();
     this.profile = this._loadProfile();
     this.state = 'hangar';
     this.selectedShip = 'kestrel';
@@ -273,17 +277,39 @@ class AetherDriftGame {
     requestAnimationFrame((t) => this._loop(t));
   }
 
-  _loadProfile() {
+  _pilotSaveKey(id = this.activePilotId) {
+    return !id || id === 'pilot_1' ? SAVE_KEY : `${SAVE_KEY}__${id}`;
+  }
+
+  _loadPilotList() {
     try {
-      const p = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-      if (p && p.upgrades && p.modules) return p;
+      const list = JSON.parse(localStorage.getItem(PILOT_LIST_KEY) || 'null');
+      if (Array.isArray(list) && list.length > 0) return list;
     } catch (_) {}
-    // Migrate credits/xp from v3 if present
-    let prevCr = 650, prevXp = 0;
+    const def = [{ id: 'pilot_1', callsign: 'VANGUARD', lastSeen: Date.now() }];
+    try { localStorage.setItem(PILOT_LIST_KEY, JSON.stringify(def)); } catch (_) {}
+    return def;
+  }
+
+  _savePilotList() {
+    try { localStorage.setItem(PILOT_LIST_KEY, JSON.stringify(this.pilots)); } catch (_) {}
+  }
+
+  _loadActivePilotId() {
     try {
-      const v3 = JSON.parse(localStorage.getItem('aether_drift_profile_v3') || 'null');
-      if (v3) { prevCr = Math.max(650, v3.credits || 0); prevXp = v3.xp || 0; }
+      const id = localStorage.getItem(ACTIVE_PILOT_KEY);
+      if (id && this.pilots.some((p) => p.id === id)) return id;
     } catch (_) {}
+    const fallback = this.pilots[0]?.id || 'pilot_1';
+    try { localStorage.setItem(ACTIVE_PILOT_KEY, fallback); } catch (_) {}
+    return fallback;
+  }
+
+  _getActivePilot() {
+    return this.pilots.find((p) => p.id === this.activePilotId) || this.pilots[0];
+  }
+
+  _defaultProfile(prevCr = 650, prevXp = 0) {
     return {
       credits: prevCr, xp: prevXp, totalKills: 0, seenIntro: false,
       eclipseUnlocked: false,
@@ -300,8 +326,127 @@ class AetherDriftGame {
     };
   }
 
+  _loadProfile(pilotId = this.activePilotId) {
+    const key = this._pilotSaveKey(pilotId);
+    try {
+      const p = JSON.parse(localStorage.getItem(key) || 'null');
+      if (p && p.upgrades && p.modules) return p;
+    } catch (_) {}
+    // Migrate credits/xp from v3 only for the default first pilot
+    let prevCr = 650, prevXp = 0;
+    if (pilotId === 'pilot_1') {
+      try {
+        const v3 = JSON.parse(localStorage.getItem('aether_drift_profile_v3') || 'null');
+        if (v3) { prevCr = Math.max(650, v3.credits || 0); prevXp = v3.xp || 0; }
+      } catch (_) {}
+    }
+    return this._defaultProfile(prevCr, prevXp);
+  }
+
   _saveProfile() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile)); } catch (_) {}
+    try { localStorage.setItem(this._pilotSaveKey(), JSON.stringify(this.profile)); } catch (_) {}
+    const cur = this._getActivePilot();
+    if (cur) { cur.lastSeen = Date.now(); this._savePilotList(); }
+  }
+
+  _openPilotModal() {
+    this._renderPilotList();
+    const modal = document.getElementById('pilot-screen');
+    if (modal) modal.classList.remove('hidden');
+    const inp = document.getElementById('pilot-new-input');
+    if (inp) inp.value = '';
+  }
+
+  _closePilotModal() {
+    const modal = document.getElementById('pilot-screen');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  _readPilotSummary(id) {
+    try {
+      const p = id === this.activePilotId ? this.profile : JSON.parse(localStorage.getItem(this._pilotSaveKey(id)) || 'null');
+      if (!p) return { xp: 0, cr: 650, stars: 0 };
+      const stars = Object.values(p.sectorStats || {}).reduce((sum, s) => sum + (s?.stars || 0), 0);
+      return { xp: Math.floor(p.xp || 0), cr: Math.floor(p.credits || 0), stars };
+    } catch (_) {
+      return { xp: 0, cr: 650, stars: 0 };
+    }
+  }
+
+  _renderPilotList() {
+    const listEl = document.getElementById('pilot-list');
+    if (!listEl) return;
+    listEl.innerHTML = this.pilots.map((p) => {
+      const isActive = p.id === this.activePilotId;
+      const sum = this._readPilotSummary(p.id);
+      const safeName = String(p.callsign || 'PILOT').replace(/[<>&"]/g, '');
+      const actions = isActive
+        ? `<span class="pilot-active-tag">ACTIVE</span>`
+        : `<button class="upgrade-btn" data-pilot-switch="${p.id}" type="button">SWITCH</button>${this.pilots.length > 1 ? `<button class="pilot-del-btn" data-pilot-del="${p.id}" type="button" aria-label="Delete ${safeName}">DEL</button>` : ''}`;
+      return `
+        <div class="pilot-row ${isActive ? 'active' : ''}">
+          <div class="pilot-meta">
+            <span class="pilot-name">${safeName}</span>
+            <span class="pilot-sub">${sum.cr.toLocaleString()} CR · ${sum.xp.toLocaleString()} XP · ${sum.stars}/24 ★</span>
+          </div>
+          <div class="pilot-row-actions">${actions}</div>
+        </div>
+      `;
+    }).join('');
+    listEl.querySelectorAll('[data-pilot-switch]').forEach((btn) => {
+      btn.addEventListener('click', () => this._switchPilot(btn.dataset.pilotSwitch));
+    });
+    listEl.querySelectorAll('[data-pilot-del]').forEach((btn) => {
+      btn.addEventListener('click', () => this._deletePilot(btn.dataset.pilotDel));
+    });
+  }
+
+  _switchPilot(id) {
+    if (!id || !this.pilots.some((p) => p.id === id)) return;
+    this._saveProfile();
+    this.activePilotId = id;
+    try { localStorage.setItem(ACTIVE_PILOT_KEY, id); } catch (_) {}
+    this.profile = this._loadProfile(id);
+    this._renderModules();
+    this._renderLiveries();
+    this._renderUpgrades();
+    this._renderCrew();
+    this._renderMedals();
+    this._renderLeaderboard();
+    this._syncRankHeader();
+    this._syncOptionLabels();
+    this._syncEclipseCard();
+    this._syncQuickLaunch();
+    this._syncSectorBest();
+    this._closePilotModal();
+    const cur = this._getActivePilot();
+    this._showToast(`PILOT: ${cur?.callsign || 'PILOT'}`, 'PROFILE LOADED');
+  }
+
+  _createPilot(rawName) {
+    const clean = String(rawName || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 14);
+    if (!clean) return;
+    this._saveProfile();
+    const id = 'p_' + Date.now().toString(36) + Math.floor(Math.random() * 999).toString(36);
+    this.pilots.push({ id, callsign: clean, lastSeen: Date.now() });
+    this._savePilotList();
+    try { localStorage.setItem(this._pilotSaveKey(id), JSON.stringify(this._defaultProfile(650, 0))); } catch (_) {}
+    this._switchPilot(id);
+  }
+
+  _deletePilot(id) {
+    if (this.pilots.length <= 1 || id === this.activePilotId) return;
+    const target = this.pilots.find((p) => p.id === id);
+    this._confirmPurchase(
+      `DELETE PILOT ${target?.callsign || ''}?`,
+      'This removes the local save for this callsign from this device. Active pilot is unaffected.',
+      () => {
+        this.pilots = this.pilots.filter((p) => p.id !== id);
+        this._savePilotList();
+        try { localStorage.removeItem(this._pilotSaveKey(id)); } catch (_) {}
+        this._renderPilotList();
+      }
+    );
   }
 
   _haptic(ms = 25) {
@@ -321,6 +466,8 @@ class AetherDriftGame {
     this.els.hangarRank.textContent = r.name;
     this.els.hangarXp.textContent = `LV ${r.lv} · ${Math.floor(this.profile.xp)} XP`;
     this.els.hangarCredits.textContent = `${Math.floor(this.profile.credits).toLocaleString()} CR`;
+    const cs = document.getElementById('hangar-callsign');
+    if (cs) cs.textContent = this._getActivePilot()?.callsign || 'VANGUARD';
   }
 
   _syncEclipseCard() {
@@ -641,6 +788,19 @@ class AetherDriftGame {
       }
     });
 
+    const btnPilotSwitch = document.getElementById('btn-pilot-switch');
+    if (btnPilotSwitch) btnPilotSwitch.addEventListener('click', () => this._openPilotModal());
+    const btnPilotClose = document.getElementById('btn-pilot-close');
+    if (btnPilotClose) btnPilotClose.addEventListener('click', () => this._closePilotModal());
+    const pilotInput = document.getElementById('pilot-new-input');
+    const btnPilotCreate = document.getElementById('btn-pilot-create');
+    if (btnPilotCreate && pilotInput) {
+      btnPilotCreate.addEventListener('click', () => this._createPilot(pilotInput.value));
+      pilotInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); this._createPilot(pilotInput.value); }
+      });
+    }
+
     this._syncQuickLaunch();
     this._syncSectorBest();
   }
@@ -834,6 +994,10 @@ class AetherDriftGame {
 
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+        if (e.code === 'Escape') this._closePilotModal();
+        return;
+      }
       this.audio.unlock();
       this.tracks.unlock();
       this._hideAudioPill();

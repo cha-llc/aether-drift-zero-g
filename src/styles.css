@@ -582,3 +582,120 @@ kbd { font-family: var(--font-mono); font-size: 10px; color: var(--text); backgr
 }
 
 #confirm-screen { z-index: 80; }
+
+.pilot-badge {
+  cursor: pointer;
+  border-color: rgba(34, 211, 238, 0.5);
+  background: rgba(12, 26, 38, 0.85);
+  text-align: left;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.pilot-badge:hover {
+  border-color: var(--cyan);
+  background: rgba(20, 42, 60, 0.92);
+}
+.pilot-badge strong {
+  color: var(--cyan);
+  letter-spacing: 0.06em;
+}
+
+#pilot-screen { z-index: 75; }
+.pilot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 12px 0;
+}
+.pilot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(12, 17, 25, 0.72);
+}
+.pilot-row.active {
+  border-color: var(--cyan);
+  background: rgba(16, 34, 48, 0.85);
+}
+.pilot-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pilot-name {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: #f1f5f9;
+  letter-spacing: 0.05em;
+}
+.pilot-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #94a3b8;
+}
+.pilot-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.pilot-active-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+  padding: 3px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.08em;
+}
+.pilot-del-btn {
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pilot-del-btn:hover {
+  background: rgba(239, 68, 68, 0.3);
+}
+.pilot-create-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pilot-input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(8, 12, 18, 0.9);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  border-radius: 6px;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 9px 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  user-select: text;
+  touch-action: auto;
+}
+.pilot-input:focus {
+  outline: none;
+  border-color: var(--cyan);
+}
+@media (max-width: 640px) {
+  .pilot-create-row { flex-direction: column; }
+  .pilot-row { flex-wrap: wrap; }
+}
+
