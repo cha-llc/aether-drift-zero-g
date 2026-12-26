@@ -1,0 +1,30 @@
+/* Additive styles; scoped to Intel elements or explicit optional settings. */
+.intel-dialog{width:min(920px,96vw);max-height:92dvh;border:1px solid #39768a;border-radius:12px;background:#0b1422;color:#e8f5ff;padding:clamp(12px,2vw,24px);overflow:auto;touch-action:pan-y;user-select:text;box-shadow:0 24px 90px #0009;overscroll-behavior:contain}
+.intel-dialog::backdrop{background:#02050bde}
+.intel-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}.intel-head h2{font-size:clamp(19px,3vw,29px)}
+.intel-kicker{font:700 11px ui-monospace,monospace;letter-spacing:.13em;color:#68e8ec}
+.intel-tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px;position:sticky;top:0;background:#0b1422;padding:7px 0;z-index:2}
+.intel-btn,.intel-tab{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 13px;border:1px solid #426278;border-radius:7px;background:#182b3c;color:#e5f6ff;font:700 13px system-ui,sans-serif;text-decoration:none;cursor:pointer;touch-action:manipulation}
+.intel-tab[aria-current=page]{border-color:#5eead4;background:#164b4d;color:#d1fff5}
+.intel-btn:focus-visible,.intel-tab:focus-visible,.intel-target:focus-visible,.intel-setting :focus-visible{outline:3px solid #ffc76a;outline-offset:3px}
+.intel-body{display:grid;gap:13px;line-height:1.5}.intel-body h3{margin-top:7px;color:#9debf0;font-size:16px}.intel-muted{color:#b5c8d6;font-size:14px}
+.intel-grid,.intel-sectors{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px}
+.intel-metric,.intel-sector,.intel-operation,.intel-row,.intel-dossier{border:1px solid #314c61;background:#122132;padding:12px;border-radius:8px}
+.intel-metric{display:flex;flex-direction:column;gap:3px}.intel-metric span,.intel-sector small,.intel-row small{font-size:12px;color:#bdcddc}
+.intel-metric strong{font:700 22px ui-monospace,monospace;color:#e8fbff}.intel-sector{display:grid;gap:4px}.intel-sector span{color:#fbd18b}
+.intel-table-wrap{overflow:auto;touch-action:pan-x pan-y}.intel-table-wrap table{width:100%;border-collapse:collapse;min-width:375px;font-size:13px}
+.intel-table-wrap th,.intel-table-wrap td{border-bottom:1px solid #30465b;text-align:start;padding:10px 9px}
+.intel-row{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}.intel-row strong{color:#d1fff5}
+.intel-setting{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px;border:1px solid #314c61;border-radius:8px;min-height:48px}.intel-setting input{width:23px;height:23px;accent-color:#35d6c4}.intel-setting select{background:#122132;color:white;font:inherit;min-height:44px;border:1px solid #557386;border-radius:6px;padding:6px}
+.intel-operation progress{width:100%;height:12px;accent-color:#35d6c4;margin-top:9px}.intel-dossier summary{cursor:pointer;min-height:36px;font-weight:700}.intel-dossier p{padding:7px 0}
+.intel-drill-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:460px;touch-action:manipulation}.intel-target{min-height:65px;border:1px solid #456781;background:#152d43;color:#b4c7d5;border-radius:8px;font-size:15px;cursor:pointer}.intel-target.target{background:#baece6;color:#112f38;border:3px solid #fff;box-shadow:0 0 16px #5eead488}
+.intel-drill-status{font-weight:700;color:#fbc977}.intel-debrief-summary{font-size:12px;color:#a6e6e8;padding:10px 0}.intel-dialog[data-intel-contrast=true]{background:#000;color:#fff}.intel-dialog[data-intel-contrast=true] :is(.intel-muted,small,.intel-metric span){color:#fff}
+.game-shell[data-intel-hand=left] .touch-pad{left:auto;right:max(16px,env(safe-area-inset-right))}.game-shell[data-intel-hand=left] .touch-actions{right:auto;left:max(16px,env(safe-area-inset-left))}
+.game-shell[data-intel-size=large] .touch-actions{grid-template-columns:repeat(3,minmax(48px,70px));gap:8px}.game-shell[data-intel-size=large] .touch-btn{min-height:52px;font-size:11px}.game-shell[data-intel-size=large] .touch-pad{width:clamp(124px,17vw,162px);height:clamp(124px,17vw,162px)}
+.game-shell[data-intel-contrast=true] :is(.hud-btn,.touch-btn,.chip,.boss-banner,.squad-hud,.comms-box,.ordnance-readout){background:#06101b!important;color:#fff!important;border-color:#b5f2f2!important}
+.game-shell[data-intel-contrast=true] .flight-hud :is(.label,.value,.meter-head){color:#fff}
+.game-shell[data-intel-reduce=true] :is(.flight-hud,.flight-hud *, .overlay-screen *){animation:none!important;transition:none!important}
+.intel-cinematic{animation:intel-arrive .85s ease-out both}
+@keyframes intel-arrive{from{opacity:.1;transform:translateY(18px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media (max-width:760px){.intel-dialog{width:96vw;max-height:95dvh}.intel-tabs{gap:4px}.intel-tab{padding:7px 10px}.intel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-shell[data-intel-size=large] .touch-actions{grid-template-columns:repeat(3,48px);gap:5px}.game-shell[data-intel-size=large] .touch-btn{min-height:46px}}
+@media (prefers-reduced-motion:reduce){.intel-cinematic{animation:none}}

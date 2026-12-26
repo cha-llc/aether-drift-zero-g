@@ -74,3 +74,14 @@ jobs:
 
       - name: Run Playwright E2E suite
         run: python3 tests/e2e/game.e2e.py
+
+      - name: Run player intelligence and tablet regression checks
+        run: python3 tests/e2e/intel.e2e.py
+
+      - name: Upload actual game and tablet-emulated screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether-intel-preview-screenshots
+          path: qa-artifacts/
+          if-no-files-found: ignore

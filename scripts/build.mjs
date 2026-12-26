@@ -16,7 +16,8 @@ const PUBLIC_DIRS = [
   'src',
   'icons',
   'audio',
-  '.well-known'
+  '.well-known',
+  'command'
 ];
 
 fs.rmSync(OUT, { recursive: true, force: true });

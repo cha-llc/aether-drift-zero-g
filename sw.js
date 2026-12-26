@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aether-drift-v19';
+const CACHE_NAME = 'aether-drift-intel-v1';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,15 @@ const ASSETS = [
   './src/lore.js',
   './src/coop.js',
   './src/game.js',
+  './src/player-intel.mjs',
+  './src/intel-ui.js',
+  './src/intel-ui.css',
+  './command/index.html',
+  './command/command.css',
+  './command/command.js',
+  './audio/kalidescope-p1.mp3',
+  './audio/mindfall-p4.mp3',
+  './audio/mysong35.mp3',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -24,7 +33,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith('aether-drift-') && k !== CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -34,7 +43,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/.well-known/') || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/.well-known/') || url.pathname.startsWith('/api/')) return;
   event.respondWith(
     fetch(event.request).then((res) => {
       if (res && res.status === 200 && res.type === 'basic') {
@@ -42,6 +51,6 @@ self.addEventListener('fetch', (event) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
       }
       return res;
-    }).catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+    }).catch(() => caches.match(event.request).then((cached) => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });
