@@ -498,7 +498,19 @@ class AetherDriftGame {
       });
     });
 
-    this.els.sectorSelect.addEventListener('change', (e) => { this.startSector = Number(e.target.value) || 0; });
+    this.els.sectorSelect.addEventListener('change', (e) => {
+      this.audio.unlock(); this.tracks.unlock();
+      this.startSector = Number(e.target.value) || 0;
+      this.sectorIndex = this.startSector;
+      const s = SECTORS[this.startSector % SECTORS.length];
+      this.engine.theme.fogColor = [...s.fogColor];
+      this.engine.theme.keyColor = [...s.keyColor];
+      this.engine.theme.rimColor = [...s.rimColor];
+      this.engine.theme.starColor = [...s.starColor];
+      this.audio.setTrack(this.startSector);
+      this._syncModeInfo();
+      this.audio.playLockOn();
+    });
 
     document.getElementById('btn-launch').addEventListener('click', () => this.startGame());
     document.getElementById('btn-retry').addEventListener('click', () => this.startGame());
@@ -850,21 +862,24 @@ class AetherDriftGame {
   _syncModeInfo() {
     if (!this.els.modeInfo) return;
     const d = DIFFICULTIES[this.difficulty] || DIFFICULTIES.pilot;
+    const sec = SECTORS[this.startSector % SECTORS.length];
+    const secNum = String(this.startSector + 1).padStart(2, '0');
     const modeDesc = {
-      campaign: 'STORY CAMPAIGN — Fight through 8 sectors to defeat Aether Sovereign.',
+      campaign: `CAMPAIGN — Starting at ${sec.name} (fight to Sector 08).`,
       daily:    `DAILY CHALLENGE (${this.dailyMod.name}) — ${this.dailyMod.desc}`,
-      endless:  'ENDLESS ARCADE — Infinite looping sectors & scaling Salvage rewards.',
+      endless:  `ENDLESS ARCADE — Starting at ${sec.name}, infinite looping sectors.`,
       bossrush: 'BOSS RUSH — Back-to-back flagship boss fights across all 8 sectors.'
     };
     const launchText = {
-      campaign: 'LAUNCH CAMPAIGN',
+      campaign: `LAUNCH SECTOR ${secNum}`,
       daily:    'LAUNCH DAILY CHALLENGE',
-      endless:  'LAUNCH ENDLESS',
+      endless:  `LAUNCH ENDLESS (${secNum})`,
       bossrush: 'LAUNCH BOSS RUSH'
     };
     this.els.modeInfo.innerHTML = `<span>${modeDesc[this.gameMode] || modeDesc.campaign}</span><span class="mi-diff">${d.label}: ${d.enemyHp}x HP · ${d.enemySpd}x SPD · ${d.rewardMult}x REWARDS</span>`;
     if (this.els.btnLaunch) this.els.btnLaunch.textContent = launchText[this.gameMode] || 'LAUNCH SORTIE';
     if (this.els.sectorSelect) {
+      this.els.sectorSelect.value = String(this.startSector);
       this.els.sectorSelect.disabled = this.gameMode === 'daily' || this.gameMode === 'bossrush';
     }
   }
@@ -981,7 +996,8 @@ class AetherDriftGame {
     this.lockedTarget = null;
     this.els.weapon.textContent = WEAPONS[this.activeWeapon].label;
 
-    this._enterSector(this.startSector, false, true);
+    const initialSector = (this.gameMode === 'daily' || this.gameMode === 'bossrush') ? 0 : this.startSector;
+    this._enterSector(initialSector, false, true);
   }
 
   _enterSector(idx, playWarp = true, showBriefing = true) {

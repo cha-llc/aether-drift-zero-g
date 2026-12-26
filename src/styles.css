@@ -219,9 +219,15 @@ h2 { font-size: 25px; font-weight: 800; letter-spacing: 0.1em; }
 .sector-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .sector-select {
   flex: 1; min-width: 180px; background: #0c121b; color: var(--text);
-  border: 1px solid var(--border); border-radius: 3px; padding: 6px 8px;
-  font-family: var(--font-mono); font-size: 11px;
+  border: 1px solid var(--border-active); border-radius: 3px; padding: 7px 10px;
+  font-family: var(--font-mono); font-size: 11px; color-scheme: dark;
+  cursor: pointer; user-select: auto; touch-action: auto; pointer-events: auto;
+  transition: border-color 140ms ease, opacity 140ms ease;
 }
+.sector-select:hover:not(:disabled) { border-color: var(--cyan); background: #131c29; }
+.sector-select:focus { outline: 1px solid var(--cyan); border-color: var(--cyan); }
+.sector-select:disabled { opacity: 0.45; cursor: not-allowed; border-color: var(--border); }
+.sector-select option { background: #0c121b; color: #eef2f6; }
 
 .upgrade-list, .crew-list, .medals-list {
   display: flex; flex-direction: column; gap: 7px; max-height: 315px; overflow-y: auto; padding-right: 2px;
