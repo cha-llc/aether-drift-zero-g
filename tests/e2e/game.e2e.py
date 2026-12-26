@@ -130,7 +130,7 @@ def run_desktop_and_regressions(browser, base_url):
     }""")
     record("Desktop landing & audio pill unlock + 3 MP3 assets", audio_info["pillHidden"] and audio_info["hasCanvas"] and all(v == 200 for v in audio_urls.values()), json.dumps(audio_urls))
 
-    # 2. Hangar regressions: 5 modes, 3 diffs, 12 sectors, 12 boss dossiers, 3-tier graphics
+    # 2. Hangar regressions: 5 modes, 3 diffs, 12 sectors, 12 boss dossiers, 4-mode graphics
     counts = page.evaluate("""() => ({
         modes: document.querySelectorAll('.mode-pill').length,
         diffs: document.querySelectorAll('.diff-pill').length,
@@ -155,15 +155,15 @@ def run_desktop_and_regressions(browser, base_url):
     boss_visible = page.locator("#pane-bosses .boss-dossier-card").count() == 12
     record("Boss Dossiers tab renders 12 entries", boss_visible)
 
-    # 3-tier graphics toggle
+    # 4-mode graphics toggle
     page.locator("#btn-hangar-help").click()
     page.wait_for_timeout(150)
     gfx_seq = []
-    for _ in range(3):
+    for _ in range(4):
         page.locator("#opt-gfx").click()
         gfx_seq.append(page.locator("#opt-gfx").inner_text())
     page.locator("#btn-help-close").click()
-    record("3-tier Graphics toggle (BALANCED/LOW/HIGH)", gfx_seq == ["GRAPHICS: BALANCED", "GRAPHICS: LOW", "GRAPHICS: HIGH"], str(gfx_seq))
+    record("4-mode Graphics toggle (BALANCED/LOW/AUTO/HIGH)", gfx_seq == ["GRAPHICS: BALANCED", "GRAPHICS: LOW", "GRAPHICS: AUTO", "GRAPHICS: HIGH"], str(gfx_seq))
 
     # Multi-pilot persistence across reload
     page.locator("#btn-pilot-switch").click()
