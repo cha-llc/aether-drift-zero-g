@@ -1,29 +1,16 @@
 /**
- * AETHER DRIFT // ZERO-G — Custom WAV Soundtrack Layer (src/tracks.js)
- * Plays sliced parts of the user's 6 WAV files across different pages/screens
- * WITHOUT modifying the existing procedural Web Audio music or SFX in src/audio.js.
+ * AETHER DRIFT // ZERO-G — Custom Soundtrack Layer (src/tracks.js)
+ * Only plays:
+ *   - Landing / Hangar page : Kalidescope (kalidescope-p1.mp3)
+ *   - Pause screen          : Mindfall Mix (mindfall-p4.mp3)
+ *   - Debrief / Victory     : My Song 35 (mysong35.mp3)
+ * All other pages/sectors use the game-matched procedural Web Audio synth music.
  */
 
 export const TRACK_MAP = {
-  landing:  './audio/kalidescope-p1.mp3',
-  intro:    './audio/kalidescope-p2.mp3',
-  help:     './audio/kalidescope-p2.mp3',
-  dossier:  './audio/kalidescope-p3.mp3',
-  briefing: './audio/heavy-rain-p3.mp3',
-  pause:    './audio/mindfall-p4.mp3',
-  debrief:  './audio/mysong35.mp3',
-  boss:     './audio/running-p3.mp3',
-  sectors: [
-    './audio/mindfall-p1.mp3',   // Sector 01 // Tungsten Corridor
-    './audio/heavy-rain-p1.mp3', // Sector 02 // Cryo Eclipse
-    './audio/mindfall-p2.mp3',   // Sector 03 // Debris Belt 09
-    './audio/mindfall-p3.mp3',   // Sector 04 // Iron Canyon
-    './audio/running-p1.mp3',    // Sector 05 // Solar Flare
-    './audio/heavy-rain-p2.mp3', // Sector 06 // Nebula Foundry
-    './audio/running-p2.mp3',    // Sector 07 // Singularity Spire
-    './audio/running-p3.mp3'     // Sector 08 // Helios Core
-  ],
-  stinger: './audio/symphonic-rock.mp3'
+  landing: './audio/kalidescope-p1.mp3',
+  pause:   './audio/mindfall-p4.mp3',
+  debrief: './audio/mysong35.mp3'
 };
 
 export class TrackPlayer {
@@ -31,11 +18,7 @@ export class TrackPlayer {
     this.el = new Audio();
     this.el.loop = true;
     this.el.preload = 'auto';
-    this.el.volume = 0.55;
-
-    this.stingerEl = new Audio(TRACK_MAP.stinger);
-    this.stingerEl.preload = 'auto';
-    this.stingerEl.volume = 0.65;
+    this.el.volume = 0.62;
 
     this.currentSrc = '';
     this.pendingSrc = '';
@@ -56,7 +39,6 @@ export class TrackPlayer {
     this.muted = m;
     if (m) {
       this.el.pause();
-      this.stingerEl.pause();
     } else if (this.currentSrc) {
       this.el.play().catch(() => {});
     }
@@ -64,21 +46,19 @@ export class TrackPlayer {
 
   playScene(sceneKey) {
     const src = TRACK_MAP[sceneKey];
-    if (!src) return;
+    if (!src) {
+      this.stop();
+      return;
+    }
     this._queue(src);
   }
 
-  playSector(index) {
-    const list = TRACK_MAP.sectors;
-    const src = list[Math.abs(index) % list.length];
-    this._queue(src);
-  }
-
-  playStinger() {
-    if (this.muted || !this.unlocked) return;
+  stop() {
+    this.pendingSrc = '';
+    this.currentSrc = '';
     try {
-      this.stingerEl.currentTime = 0;
-      this.stingerEl.play().catch(() => {});
+      this.el.pause();
+      this.el.currentTime = 0;
     } catch (_) {}
   }
 
@@ -104,7 +84,6 @@ export class TrackPlayer {
         this.unlocked = true;
         if (this.pendingSrc === src) this.pendingSrc = '';
       }).catch(() => {
-        // Browser autoplay blocked until user gesture; will retry on unlock()
         this.pendingSrc = src;
       });
     }

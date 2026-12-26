@@ -488,9 +488,6 @@ class AetherDriftGame {
           document.getElementById(tid).classList.toggle('active', tid === id);
           p.classList.toggle('hidden', p !== pane);
         });
-        if (this.state === 'hangar') {
-          this.tracks.playScene(id === 'tab-crew' || id === 'tab-rewards' ? 'dossier' : 'landing');
-        }
       });
     });
 
@@ -845,7 +842,7 @@ class AetherDriftGame {
 
   _openIntro() {
     this.els.introScreen.classList.remove('hidden');
-    this.tracks.playScene('intro');
+    this.tracks.stop();
   }
   _closeIntro(launchNow = false) {
     this.audio.unlock(); this.tracks.unlock();
@@ -860,17 +857,17 @@ class AetherDriftGame {
     if (this.state === 'playing') { this.state = 'paused'; this.shell.classList.remove('playing'); this.audio.updateEngine(false, 0); }
     this.els.btnHelpHangar.classList.toggle('hidden', this._prevStateBeforeHelp === 'hangar');
     this._syncOptionLabels(); this.els.helpScreen.classList.remove('hidden');
-    this.tracks.playScene('help');
+    this.tracks.stop();
   }
   _closeHelp(skipResume = false) {
     this.els.helpScreen.classList.add('hidden');
     if (!skipResume && this._prevStateBeforeHelp === 'playing' && this.els.pause.classList.contains('hidden')) {
       this.state = 'playing'; this.shell.classList.add('playing');
-      this.tracks.playSector(this.sectorIndex);
+      this.tracks.stop();
     } else if (this._prevStateBeforeHelp === 'hangar') {
       this.tracks.playScene('landing');
     } else if (this._prevStateBeforeHelp === 'briefing') {
-      this.tracks.playScene('briefing');
+      this.tracks.stop();
     } else if (this._prevStateBeforeHelp === 'paused') {
       this.tracks.playScene('pause');
     }
@@ -881,7 +878,7 @@ class AetherDriftGame {
     const c = CHARACTERS[s.char] || CHARACTERS.vera;
     this.state = 'briefing'; this.shell.classList.remove('playing');
     this.audio.updateEngine(false, 0);
-    this.tracks.playScene('briefing');
+    this.tracks.stop();
     this.els.briefingAvatar.innerHTML = c.svg;
     this.els.briefingKicker.textContent = this.gameMode === 'daily'
       ? `DAILY CHALLENGE: ${this.dailyMod.name} // ${s.name}`
@@ -919,8 +916,7 @@ class AetherDriftGame {
     this.audio.unlock(); this.tracks.unlock();
     this.els.missionScreen.classList.add('hidden');
     this.state = 'playing'; this.shell.classList.add('playing');
-    this.tracks.playStinger();
-    this.tracks.playSector(this.sectorIndex);
+    this.tracks.stop();
     if (this.sectorChoice === 'fortify') {
       this.player.shield = this.player.maxShield; this.player.hull = this.player.maxHull; this.runCredits += 150;
     } else if (this.sectorChoice === 'ambush') {
@@ -973,7 +969,7 @@ class AetherDriftGame {
     this._showComms(s.char, s.text, 6.4);
     if (playWarp) { this.warpFlash = 1.0; this.audio.playWarp(); }
     if (showBriefing) this._showMissionBriefing(idx);
-    else this.tracks.playSector(idx);
+    else this.tracks.stop();
   }
 
   _updateChallengeChip() {
@@ -1002,7 +998,7 @@ class AetherDriftGame {
   togglePause(force) {
     const p = force !== undefined ? force : this.state === 'playing';
     if (p && this.state === 'playing') { this.state = 'paused'; this.shell.classList.remove('playing'); this.els.pause.classList.remove('hidden'); this.audio.updateEngine(false, 0); this.tracks.playScene('pause'); }
-    else if (!p && this.state === 'paused') { this.state = 'playing'; this.shell.classList.add('playing'); this.els.pause.classList.add('hidden'); this.tracks.playSector(this.sectorIndex); }
+    else if (!p && this.state === 'paused') { this.state = 'playing'; this.shell.classList.add('playing'); this.els.pause.classList.add('hidden'); this.tracks.stop(); }
   }
 
   _endGame(victory = false) {
@@ -1211,8 +1207,7 @@ class AetherDriftGame {
     this.els.bossBanner.classList.remove('hidden');
     this._showComms(s.bossChar, s.bossLine, 6.2);
     this.audio.playBossAlert();
-    this.tracks.playStinger();
-    this.tracks.playScene('boss');
+    this.tracks.stop();
   }
 
   _pollGamepad() {
@@ -1241,7 +1236,11 @@ class AetherDriftGame {
       const drift = this.state === 'hangar' ? 28 : 0;
       this.starZ = (this.starZ + drift * dt) % 420;
       for (const r of this.ribs) { r.z += drift * dt; if (r.z > 25) r.z -= 14 * 28; }
-      if (this.state === 'hangar') this.audio.tickHangarMusic(dt, true);
+      const helpOpen = this.els.helpScreen && !this.els.helpScreen.classList.contains('hidden');
+      const introOpen = this.els.introScreen && !this.els.introScreen.classList.contains('hidden');
+      if (helpOpen || introOpen || this.state === 'briefing') {
+        this.audio.tickHangarMusic(dt, true);
+      }
       return;
     }
 
